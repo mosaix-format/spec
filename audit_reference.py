@@ -267,41 +267,46 @@ def _load_messages() -> tuple[dict[str, str], dict[str, str], dict[str, str]]:
                 )
         except Exception:
             pass
-    print(
-        "audit_reference: spec.yaml not found or unreadable; using built-in messages",
-        file=sys.stderr,
-    )
+    if __name__ == "__main__":
+        print("audit_reference: spec.yaml not found or unreadable; using built-in messages", file=sys.stderr)
     return dict(_FALLBACK_E), dict(_FALLBACK_W), dict(_FALLBACK_I)
 
 
 _SPEC_E, _SPEC_W, _SPEC_I = _load_messages()
 
 
-def _e(code: str, **kw: object) -> str:
+class Finding(str):
+    """A report line that also knows its code (`.code`) and the note it is about (`.rel`, None for the vault).
+    It is a str, so the text report and the JSON lists are unchanged; `findings` in the result carries the codes."""
+    code: str = ""
+    rel: str | None = None
+
+
+def _fmt(table: dict, fallback: dict, code: str, kw: dict) -> Finding:
+    tpl = table.get(code) or fallback.get(code, code)
+    try:
+        text = tpl.format(**kw)
+    except (KeyError, IndexError):
+        text = tpl
+    f = Finding(text)
+    f.code = code
+    f.rel = str(kw["rel"]) if "rel" in kw else None
+    return f
+
+
+def _e(code: str, **kw: object) -> Finding:
     """Format an error message template by code, falling back to the hardcoded string."""
-    tpl = _SPEC_E.get(code) or _FALLBACK_E.get(code, code)
-    try:
-        return tpl.format(**kw)
-    except (KeyError, IndexError):
-        return tpl
+    return _fmt(_SPEC_E, _FALLBACK_E, code, kw)
 
 
-def _w(code: str, **kw: object) -> str:
+def _w(code: str, **kw: object) -> Finding:
     """Format a warning message template by code, falling back to the hardcoded string."""
-    tpl = _SPEC_W.get(code) or _FALLBACK_W.get(code, code)
-    try:
-        return tpl.format(**kw)
-    except (KeyError, IndexError):
-        return tpl
+    return _fmt(_SPEC_W, _FALLBACK_W, code, kw)
 
 
-def _i(code: str, **kw: object) -> str:
+def _i(code: str, **kw: object) -> Finding:
     """Format an info message template by code, falling back to the hardcoded string."""
-    tpl = _SPEC_I.get(code) or _FALLBACK_I.get(code, code)
-    try:
-        return tpl.format(**kw)
-    except (KeyError, IndexError):
-        return tpl
+    return _fmt(_SPEC_I, _FALLBACK_I, code, kw)
 
 
 # ---------- minimal YAML subset (enough for the CORE keys) ----------
@@ -769,10 +774,14 @@ def audit(vault: Path, check_rev: bool = False, exclude: tuple[str, ...] = (), t
             if digest != str(fm["rev"]):
                 warnings.append(_w("W008", rel=rel))
 
-    # orphans (a MOC / meta / ledger may legitimately have no incoming link)
+    # orphans (a MOC / meta / ledger may legitimately have no incoming link, and so may a superseded
+    # version: R7 keeps it in place, and the copy a tool makes when it replaces a note has no link by construction)
     for name, n in notes.items():
         low = name.lower()
-        if incoming.get(name, 0) == 0 and not n["is_meta"] and low not in LEDGER_NAMES and "moc" not in low and low not in MOC_NAMES:
+        superseded = (str((n["fm"] or {}).get("status", "")).lower() == "superseded"
+                      or re.search(r"_superseded(_\d+)?$", low) is not None)
+        if (incoming.get(name, 0) == 0 and not n["is_meta"] and low not in LEDGER_NAMES and "moc" not in low
+                and low not in MOC_NAMES and not superseded):
             errors.append(_e("E007", rel=n["rel"]))
 
     # taxonomy warnings/info
@@ -796,7 +805,11 @@ def audit(vault: Path, check_rev: bool = False, exclude: tuple[str, ...] = (), t
         info.append(_i("I002", rel=rel))
 
     if not v2 and would_fail:
-        info.append(f"vault: declares mosaix {declared}; {would_fail} finding(s) would be errors under 2.0")
+        f = Finding(f"vault: declares mosaix {declared}; {would_fail} finding(s) would be errors under 2.0")
+        f.code = "I004"
+        info.append(f)
+    findings = [{"code": getattr(m, "code", "") or None, "severity": sev, "path": getattr(m, "rel", None), "message": str(m)}
+                for sev, lst in (("error", errors), ("warning", warnings), ("info", info)) for m in lst]
     return {
         "vault": str(vault),
         "mosaix": declared,
@@ -807,6 +820,7 @@ def audit(vault: Path, check_rev: bool = False, exclude: tuple[str, ...] = (), t
         "warnings": warnings,
         "info": info,
         "conformant": not errors,
+        "findings": findings,
     }
 
 
