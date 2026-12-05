@@ -1,5 +1,5 @@
 # Mosaix Format — machine-readable specification
-# Version: 1.3.0  |  Updated: 2026-11-04
+# Version: 1.3.1  |  Updated: 2026-12-05
 #
 # Purpose: single source of truth for rules, keys, and constraints.
 # Future use: the checker (audit_reference.py) will load rules from here
@@ -11,9 +11,9 @@
 
 spec:
   name: Mosaix Format
-  version: "1.3.0"
+  version: "1.3.1"
   status: published
-  updated: "2026-11-04"
+  updated: "2026-12-05"
   authority: Mosaix-Format-v1.3.en.md
 
 # ─────────────────────────────────────────────
@@ -275,6 +275,7 @@ aliases:
     mcp_rev: rev
     origine: origin
     data_fatto: as_of
+    domanda: question
     mcp_frammenti: fragments    # composed-document key
     mcp_pool: pool              # composed-document key
     mcp_layout: layout          # composed-document key
@@ -646,14 +647,6 @@ conformance:
 
   warnings:
 
-    - id: W001
-      slug: entities_too_many
-      message: "{rel}: {count} entities (>12); is this one question? (R1)"
-      severity: warning
-      rule: R1
-      description: A non-MOC, non-meta note has more than 12 entities; may violate atomicity.
-      exempt: [moc, meta note]
-
     - id: W002
       slug: relation_type_undeclared
       message: "{rel}: relation type `{type}` not in relation_types"
@@ -677,13 +670,6 @@ conformance:
       description: The `id` value does not match the ULID pattern.
       future_severity: error   # from v2.0
 
-    - id: W005
-      slug: tag_undeclared
-      message: "{rel}: tag #{tag} not declared in meta note"
-      severity: warning
-      rule: R4
-      description: A tag used in the note is absent from the meta note's taxonomy.
-
     - id: W006
       slug: meta_no_tags
       message: "meta note declares no tags: taxonomy check skipped"
@@ -691,13 +677,6 @@ conformance:
       rule: "§5.4"
       description: The meta note exists but declares no tags; per-note tag checks are skipped.
       scope: vault
-
-    - id: W007
-      slug: no_reliability_marker
-      message: "{rel}: no reliability marker"
-      severity: warning
-      rule: "§3.2"
-      description: The note has no reliability marker on either Axis A or Axis B.
 
     - id: W008
       slug: rev_stale
@@ -730,4 +709,32 @@ conformance:
       rule: "§6.1"
       description: The `dossier.origin` value is outside the allowed set (after aliases).
 
+  info:
+    # Non-blocking notices: shown with --verbose, never change the exit code.
+    # Until 1.2.1 these were warnings W001, W007 and W005; the checker has
+    # reported them as info since 1.2.2. The W codes are retired, not reused.
 
+    - id: I001
+      slug: entities_too_many
+      message: "{rel}: {count} entities (>12); is this one question? (R1)"
+      severity: info
+      rule: R1
+      description: A non-MOC, non-meta note has more than 12 entities; may violate atomicity.
+      exempt: [moc, meta note]
+      formerly: W001
+
+    - id: I002
+      slug: no_reliability_marker
+      message: "{rel}: no reliability marker"
+      severity: info
+      rule: "§3.2"
+      description: The note has no reliability marker on either Axis A or Axis B.
+      formerly: W007
+
+    - id: I003
+      slug: tag_undeclared
+      message: "{rel}: tag #{tag} not declared in meta note"
+      severity: info
+      rule: R4
+      description: A tag used in the note is absent from the meta note's taxonomy.
+      formerly: W005

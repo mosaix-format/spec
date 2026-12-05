@@ -25,12 +25,12 @@
   "invalid/E010_one_fragment.md":     {"errors": ["E010"], "warnings": []},
   "invalid/E011_missing_fragment.md": {"errors": ["E011"], "warnings": []},
 
-  "warnings/W001_many_entities.md":   {"errors": [], "warnings": ["W001"]},
+  "warnings/W001_many_entities.md":   {"errors": [], "warnings": [], "info": ["I001"]},
   "warnings/W002_unknown_relation.md":{"errors": [], "warnings": ["W002"]},
   "warnings/W003_missing_id.md":      {"errors": [], "warnings": ["W003"]},
   "warnings/W004_invalid_id.md":      {"errors": [], "warnings": ["W004"]},
-  "warnings/W005_undeclared_tag.md":  {"errors": [], "warnings": ["W005"]},
-  "warnings/W007_no_reliability.md":  {"errors": [], "warnings": ["W007"]},
+  "warnings/W005_undeclared_tag.md":  {"errors": [], "warnings": [], "info": ["I003"]},
+  "warnings/W007_no_reliability.md":  {"errors": [], "warnings": [], "info": ["I002"]},
   "warnings/W008_stale_rev.md":       {"errors": [], "warnings": ["W008"], "flags": ["--check-rev"]},
 
   "edge-cases/supersede_valid/":      {"errors": [], "warnings": []},

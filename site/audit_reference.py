@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-audit_reference.py — reference conformance checker for Mosaix Format v1.3 (§10).
+audit_reference.py — reference conformance checker for Mosaix Format v1.3.1 (§10).
 
 Standard library only. Read-only.
 
@@ -56,6 +56,8 @@ KEY_ALIASES = {
     "mcp_entita": "entities", "mcp_relazioni": "relations", "mcp_collegamenti": "links", "mcp_rev": "rev",
     "mcp_frammenti": "fragments", "mcp_pool": "pool", "mcp_layout": "layout",
     "tipo": "type", "stato": "status",
+    # optional CORE keys (§3.1, 1.2): listed as default aliases in the spec since 1.2, added here in 1.3.1
+    "domanda": "question", "origine": "origin", "data_fatto": "as_of",
     # §6.1 dossiers, top level
     "membri": "members", "aggiunte": "added", "esclusioni": "excluded", "link_esterni": "external_links",
 }
