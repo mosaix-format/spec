@@ -1,5 +1,18 @@
 # Changelog — Mosaix Format
 
+## 1.3.1 — 2026-12-05
+
+Patch release (GOVERNANCE §1): the text now says what the reference checker already does. No rule changes; no vault changes conformance.
+
+- **§5.4:** `entity_registry` and `relation_vocabulary`, optional meta-note blocks read by the checker since 1.2, are now described in the normative text, with an example.
+- **§10 and §3.1, §5.4:** more than 12 `entities`, a missing reliability marker and an undeclared tag are **notices** (I001, I002, I003), not warnings: the checker has reported them that way since 1.2.2. `spec.yaml` gains an `info` section and retires W001, W005 and W007. The §10 warning list now also names undeclared entity types (W009) and relation types (W002). "Mosaix 1.0 conformant" in §10 now reads "Mosaix 1.3 conformant".
+- **§6.1:** `dossier.origin` (`document` · `model` · `owner`) is told apart from the note-level `origin` of §3.1 (`human` · `distilled` · `observed`).
+- **§11:** `question` is listed as shipped in 1.2.0, not as under discussion.
+- **Checker:** `domanda`, `origine` and `data_fatto` are now default aliases in `audit_reference.py` too, as §3.1 already stated; `domanda` added to `spec.yaml`.
+- **Conformance corpus:** the three tests for the retired warnings now expect the info codes; the runner checks `info`. 48/48 pass (45/48 before).
+- README, `CITATION.cff` and `zenodo.json` point to 1.3.1; the GitHub Action examples pin `@v1.3.1`.
+- **Site:** `spec.html` carries the same corrections (and W004 for an invalid `id`, where it said W003); `export_vault.py` now copies the 1.3 specification to `site/`, not the 1.2 one; `llms-full.txt` regenerated.
+
 ## 1.3.0 — 2026-11-04
 
 - **Dossiers (§6.1).** A dossier is a composed document whose fragments are chosen by a saved **criterion**: it gathers the notes around a topic, a customer, a project, an application or a source document. It lives in the new reserved folder `_dossier/` (recommended `_dossier/<kind>/<title>.md`) and carries a `dossier` map — `kind` (free word), `criterion.description` (+ optional `filters`: `folders`, `types`, `entities`, `documents`), `origin` (`document` · `model` · `owner`) — plus `members`, `added`, `excluded`, `external_links`, `members_rev`. `fragments` = `links` = members ∪ added − excluded, restricted to existing notes. An exclusion is a decision: no automated step undoes it. Italian aliases (`tipo`, `criterio`, `descrizione`, `filtri`, `origine`, `membri`, `aggiunte`, `esclusioni`, `link_esterni`, …) are defaults, so dossiers written by vault-mcp are conformant unchanged.

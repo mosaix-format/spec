@@ -24,6 +24,8 @@ Semantics:
     directory may produce them.
   - For directory entries: PASS only when the found vault-level codes exactly
     match the expected set (no extras, no missing).
+  - "info" codes (I001–I003) are non-blocking notices: a file entry that lists them
+    fails only if one is missing; extra info never fails a test.
   - W008 is only checked when "flags": ["--check-rev"] appears in expected.json.
 
 Exit: 0 if all tests pass, 1 otherwise.
@@ -67,17 +69,18 @@ CODE_SIG: dict[str, str] = {
     "E015": "entities coverage",
     "E016": "dossier without `",
     "E017": "dossier lists excluded note",
-    "W001": "entities (>12)",
     "W002": "relation type `",
     # W003 must come before E002: both contain "missing `" but W003 is more specific
     "W003": "missing `id`",
     "W004": "`id` is not a valid ULID",
-    "W005": "tag #",
     "W006": "meta note declares no tags",
-    "W007": "no reliability marker",
     "W008": "rev may be stale",
     "W010": "stale dossier",
     "W011": "dossier origin `",
+    # Info notices (non-blocking, §10): reported under "info" in the JSON output.
+    "I001": "entities (>12)",
+    "I002": "no reliability marker",
+    "I003": "tag #",
     # E002 must come last among these: "missing `" is a substring of W003's message
     "E002": "missing `",
 }
@@ -151,6 +154,7 @@ def run_tests(expected: dict) -> tuple[int, int]:
 
         expected_errors: list[str] = spec.get("errors", [])
         expected_warnings: list[str] = spec.get("warnings", [])
+        expected_info: list[str] = spec.get("info", [])
         extra_flags: list[str] = spec.get("flags", [])
 
         is_dir_entry = entry_key.endswith("/")
@@ -206,11 +210,13 @@ def run_tests(expected: dict) -> tuple[int, int]:
 
             found_errors   = detect_codes(file_errors)
             found_warnings = detect_codes(file_warnings)
+            found_info     = detect_codes(messages_for_file(r.get("info", []), entry_key))
 
             exp_e = set(expected_errors)
             exp_w = set(expected_warnings)
+            exp_i = set(expected_info)
 
-            is_valid_test = not exp_e and not exp_w
+            is_valid_test = not exp_e and not exp_w and not exp_i
 
             if is_valid_test:
                 # Valid notes: zero per-file messages expected.
@@ -228,8 +234,9 @@ def run_tests(expected: dict) -> tuple[int, int]:
                 missing_w = exp_w - found_warnings
                 unexpected_e = found_errors - exp_e - BASELINE_NOISE
                 unexpected_w = found_warnings - exp_w - BASELINE_NOISE
+                missing_i = exp_i - found_info  # info is non-blocking: only missing notices fail
 
-                ok = not missing_e and not missing_w and not unexpected_e and not unexpected_w
+                ok = not missing_e and not missing_w and not unexpected_e and not unexpected_w and not missing_i
                 if ok:
                     passed += 1
                     results.append(("PASS", entry_key, ""))
@@ -240,6 +247,7 @@ def run_tests(expected: dict) -> tuple[int, int]:
                     if unexpected_e:  detail_parts.append(f"unexpected errors: {sorted(unexpected_e)}")
                     if missing_w:     detail_parts.append(f"missing warnings: {sorted(missing_w)}")
                     if unexpected_w:  detail_parts.append(f"unexpected warnings: {sorted(unexpected_w)}")
+                    if missing_i:     detail_parts.append(f"missing info: {sorted(missing_i)}")
                     results.append(("FAIL", entry_key, "; ".join(detail_parts)))
 
     # ── report ────────────────────────────────────────────────────────────────

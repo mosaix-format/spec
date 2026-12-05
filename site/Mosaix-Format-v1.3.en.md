@@ -1,8 +1,8 @@
 ---
 title: Mosaix Format — Specification v1.3
-version: 1.3.0
+version: 1.3.1
 status: published
-updated: 2026-11-04
+updated: 2026-12-05
 license: CC BY-SA 4.0
 author: Andrea Fiorino
 summary: "A file-level format for knowledge vaults made of atomic, self-describing notes that machines can retrieve one at a time and humans can read as composed documents."
@@ -13,7 +13,7 @@ keywords: [knowledge vault, atomic notes, frontmatter, wikilinks, markdown, LLM 
 
 ## 0. Status of this document
 
-This document specifies the **Mosaix Format**, version 1.3.0. The name comes from the mosaic: every note is a tile that stands on its own, and the picture exists only in the whole. It is licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/): you may copy, adapt and redistribute it, including commercially, provided you credit the author and release derivatives under the same license. The name "Mosaix Format" and its version numbering are part of the specification: a vault may claim conformance to "Mosaix 1.0" only if it satisfies §10.
+This document specifies the **Mosaix Format**, version 1.3.1. The name comes from the mosaic: every note is a tile that stands on its own, and the picture exists only in the whole. It is licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/): you may copy, adapt and redistribute it, including commercially, provided you credit the author and release derivatives under the same license. The name "Mosaix Format" and its version numbering are part of the specification: a vault may claim conformance to "Mosaix 1.0" only if it satisfies §10.
 
 The key words MUST, MUST NOT, SHOULD, SHOULD NOT and MAY are to be interpreted as described in RFC 2119.
 
@@ -67,8 +67,8 @@ Notes:
 - **`id` format and generation.** `id` MUST be a valid ULID: 26 characters in the Crockford Base32 alphabet (`0123456789ABCDEFGHJKMNPQRSTVWXYZ`), with the first character in `0–7` so that the encoded 48-bit millisecond timestamp does not overflow. Generators MUST produce a new random ULID for each note at creation time; they MUST NOT reuse or derive it from the note's content or filename.
 - **Reference resolution.** When a `links` entry (or any frontmatter field that references another note) is a valid ULID, checkers and tools MUST resolve it by matching against the `id` fields of other notes first. If no note with that `id` is found, the reference is an error. A string that is not a valid ULID is resolved by filename (basename without extension, case-sensitive), as in prior versions. This allows notes to be renamed without breaking references.
 - **Backward compatibility.** A vault whose notes do not carry `id` fields reports a **warning** (not an error) under v1.0, so that existing vaults are not made non-conformant by the addition of this key. From v2.0 onward, a missing or invalid `id` on a note outside `_inbox/`, `_private/` and declared payload folders is an **error**.
-- **Aliases.** A vault MAY write any CORE key under an alias declared in its meta note (§5.4); checkers treat a declared alias as the canonical key. The following aliases are recognised by default, so that vaults created before this version remain conformant: `mcp_entita` → `entities`, `mcp_relazioni` → `relations`, `mcp_collegamenti` → `links`, `mcp_rev` → `rev`, `aggiornato` → `updated`, `titolo` → `title`, `riassunto` → `summary`, `parole_chiave` → `keywords`, `origine` → `origin`, `data_fatto` → `as_of`; inside entity and relation items, `nome` → `name`, `tipo` → `type`, `da` → `from`, `a` → `to`; and the entity type values `persona azienda prodotto progetto strumento luogo documento evento` → `person company product project tool place document event`.
-- `entities` SHOULD list at most 12 items. A note that names more things than that is usually answering more than one question (R1); a checker reports the excess as a warning. MOCs and the meta note are exempt: listing is their job.
+- **Aliases.** A vault MAY write any CORE key under an alias declared in its meta note (§5.4); checkers treat a declared alias as the canonical key. The following aliases are recognised by default, so that vaults created before this version remain conformant: `mcp_entita` → `entities`, `mcp_relazioni` → `relations`, `mcp_collegamenti` → `links`, `mcp_rev` → `rev`, `aggiornato` → `updated`, `titolo` → `title`, `riassunto` → `summary`, `parole_chiave` → `keywords`, `origine` → `origin`, `data_fatto` → `as_of`, `domanda` → `question`; inside entity and relation items, `nome` → `name`, `tipo` → `type`, `da` → `from`, `a` → `to`; and the entity type values `persona azienda prodotto progetto strumento luogo documento evento` → `person company product project tool place document event`.
+- `entities` SHOULD list at most 12 items. A note that names more things than that is usually answering more than one question (R1); a checker reports the excess as a notice (§10). MOCs and the meta note are exempt: listing is their job.
 - The canonical key order is `title · id · updated · [domain keys] · question · summary · keywords · entities · relations · links · rev · origin · as_of`. Tools SHOULD preserve it.
 - **The body is never touched by metadata operations.** Any process that rewrites frontmatter MUST leave the body byte-identical.
 
@@ -169,9 +169,9 @@ The vault MUST have one note that lists what is not yet known or is contradictor
 
 ### 5.4 Meta note
 
-The vault MUST have a note (`_meta/Conventions.md`, or a `README.md` / `CLAUDE.md` at the root) that states: the folder contract (which question each folder answers), the reliability convention chosen (§3.2), the domain keys and their values (§3.3), the tag taxonomy with every tag in use, any aliases for CORE keys, any additional entity types, an optional closed relation vocabulary, any payload folders, and the people responsible for areas. The taxonomy MAY live in its own note inside `_meta/`. **A tag used in a note and absent from the taxonomy is a conformance warning.** The taxonomy is updated in the same change that introduces the tag.
+The vault MUST have a note (`_meta/Conventions.md`, or a `README.md` / `CLAUDE.md` at the root) that states: the folder contract (which question each folder answers), the reliability convention chosen (§3.2), the domain keys and their values (§3.3), the tag taxonomy with every tag in use, any aliases for CORE keys, any additional entity types, an optional closed relation vocabulary, any payload folders, and the people responsible for areas. The taxonomy MAY live in its own note inside `_meta/`. **A tag used in a note and absent from the taxonomy is reported as a notice (§10).** The taxonomy is updated in the same change that introduces the tag.
 
-The meta note declares these in its frontmatter so that tools can read them. This block is part of 1.0: the reference checker reads it (`aliases`, `entity_types`, `relation_types`, `payload`, and `tags` as the taxonomy).
+The meta note declares these in its frontmatter so that tools can read them. This block is part of 1.0: the reference checker reads it (`aliases`, `entity_types`, `entity_registry`, `relation_types`, `relation_vocabulary`, `payload`, and `tags` as the taxonomy).
 
 
 ```yaml
@@ -188,6 +188,20 @@ maintainers: [{name: A. Fiorino, area: market}]
 ```
 
 All are optional except `mosaix`.
+
+Two optional blocks, available since 1.2, give the taxonomy of entities and relations more structure. A vault that omits them stays conformant.
+
+- **`entity_registry`** extends `entity_types`: a map from an entity type to its `aliases` and an optional `description`. A checker MUST accept the canonical name and every listed alias as a valid entity `type`. `description` is for people and is never validated.
+- **`relation_vocabulary`** declares the relation types of the vault: a map from a relation type to optional `from` and `to` lists of entity types and an optional `description`. When present it takes the place of `relation_types`, and a relation whose `type` is not in it is a warning (W002). A checker MAY also warn when the entity types on either side do not match `from` or `to`; it never reports an error for either.
+
+```yaml
+entity_registry:
+  department: {aliases: [dipartimento, reparto], description: "Organizational unit"}
+  regulation: {aliases: [normativa], description: "Industry standard or regulation"}
+relation_vocabulary:
+  owns: {from: [company], to: [product, department]}
+  supplies: {from: [company], to: [company]}
+```
 
 ## 6. Composed documents
 
@@ -233,7 +247,7 @@ A dossier is a note in the reserved folder `_dossier/`, RECOMMENDED at `_dossier
 | `dossier.kind` | string | what the dossier gathers around: a **free** word chosen by the owner or by the model (`customer`, `application`, `document`, …) |
 | `dossier.criterion.description` | string | the rule of membership in natural language, written so that it holds for notes that do not exist yet |
 | `dossier.criterion.filters` | map (optional) | machine filters, all of which must hold: `folders`, `types`, `entities`, `documents` (lists) |
-| `dossier.origin` | enum | who made it: `document` (automatic, one per source document), `model` (proposed by an automated process, approved by a person), `owner` (made by a person) |
+| `dossier.origin` | enum | who made it: `document` (automatic, one per source document), `model` (proposed by an automated process, approved by a person), `owner` (made by a person). Not the note-level `origin` of §3.1: same key name, different values, read only inside the `dossier` map |
 | `members` | list of note titles | the notes that answer the criterion, as last computed |
 | `added` | list of note titles (optional) | notes a person added by hand |
 | `excluded` | list of note titles (optional) | notes a person took out by hand |
@@ -313,7 +327,7 @@ Other hosts known to read the substrate (§2): Logseq, Foam, Dendron, Zettlr, an
 
 ## 10. Conformance
 
-A vault is **Mosaix 1.0 conformant** when a check over its files reports zero errors for:
+A vault is **Mosaix 1.3 conformant** when a check over its files reports zero errors for:
 
 | Check | Rule |
 |---|---|
@@ -331,7 +345,9 @@ A vault is **Mosaix 1.0 conformant** when a check over its files reports zero er
 | every dossier carries `dossier.kind` and `dossier.criterion.description` | §6.1 |
 | no note listed in a dossier's `excluded` appears in its `fragments` or `links` | §6.1 |
 
-and zero or more **warnings** for: tags not declared in the taxonomy, domain keys not declared, `rev` older than the body (stale metadata), notes without any reliability marker, more than 12 `entities` on a note that is not a MOC, `id` missing or invalid ULID (becomes an error in v2.0), a dossier whose `fragments` differ from `members` ∪ `added` − `excluded` (stale dossier), a dossier `origin` outside the allowed values.
+and zero or more **warnings** for: domain keys not declared, `rev` older than the body (stale metadata, only with `--check-rev`), `id` missing or invalid ULID (becomes an error in v2.0), an entity type neither in the base set nor declared in the meta note, a relation type outside the declared `relation_types` or `relation_vocabulary`, a dossier whose `fragments` differ from `members` ∪ `added` − `excluded` (stale dossier), a dossier `origin` outside the allowed values.
+
+A checker also reports **notices**, which never affect conformance or the exit code: more than 12 `entities` on a note that is not a MOC, notes without any reliability marker, tags not declared in the taxonomy. Until 1.2.1 these three were warnings.
 
 A reference checker, `audit_reference.py`, accompanies this specification. It uses only the Python standard library and produces the table above. Its output is the conformance report.
 
@@ -339,7 +355,7 @@ A reference checker, `audit_reference.py`, accompanies this specification. It us
 
 Versions follow `MAJOR.MINOR.PATCH`. A MINOR version may add optional keys, note types or warnings; it never turns a conformant vault into a non-conformant one. A MAJOR version may. Vaults SHOULD state the version they target in their meta note (`mosaix: "1.3"`).
 
-Shipped in 1.1.0: `id` — the stable ULID identifier (tenth CORE key, warning until v2.0). Shipped in 1.2.0: `origin` (who wrote the note: `human`, `distilled`, or `observed`; alias `origine`) and `as_of` (when the described fact was true; alias `data_fatto`) — both optional, recommended. Shipped in 1.3.0: **dossiers** (§6.1) — composed documents gathered by a saved criterion, with manual additions and exclusions that no automated step undoes — and the reserved folder `_dossier/`. Under discussion for a future version: a `question` key recording the single question a note answers; a mandatory closed relation vocabulary; an entity registry with aliases.
+Shipped in 1.1.0: `id` — the stable ULID identifier (tenth CORE key, warning until v2.0). Shipped in 1.2.0: `question` (the single question a note answers; alias `domanda`), `origin` (who wrote the note: `human`, `distilled`, or `observed`; alias `origine`) and `as_of` (when the described fact was true; alias `data_fatto`) — all optional, recommended — and the optional meta-note blocks `entity_registry` and `relation_vocabulary` (§5.4). Shipped in 1.3.0: **dossiers** (§6.1) — composed documents gathered by a saved criterion, with manual additions and exclusions that no automated step undoes — and the reserved folder `_dossier/`. 1.3.1 is a patch: it aligns this text with the reference checker and changes no rule. Under discussion for a future version: a mandatory closed relation vocabulary; validation of `question`, `origin` and `as_of` when present.
 
 ## 12. Acknowledgements and provenance
 

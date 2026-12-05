@@ -1,8 +1,8 @@
 ---
 title: Mosaix Format — Specifica v1.3
-version: 1.3.0
+version: 1.3.1
 status: pubblicata
-updated: 2026-11-04
+updated: 2026-12-05
 license: CC BY-SA 4.0
 author: Andrea Fiorino
 summary: "Formato a livello di file per vault di conoscenza fatti di note atomiche e autodescrittive, che le macchine recuperano una alla volta e le persone leggono come documenti composti."
@@ -15,7 +15,7 @@ keywords: [vault di conoscenza, note atomiche, frontmatter, wikilink, markdown, 
 
 ## 0. Stato del documento
 
-Questo documento specifica il **Mosaix Format**, versione 1.3.0. Il nome viene dal mosaico: ogni nota è una tessera che sta in piedi da sola, e l'immagine esiste solo nell'insieme. È rilasciato con licenza [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/): si può copiare, adattare e ridistribuire, anche commercialmente, citando l'autore e rilasciando le derivate con la stessa licenza. Il nome "Mosaix Format" e la numerazione di versione fanno parte della specifica: un vault può dichiararsi conforme a "Mosaix 1.0" solo se soddisfa il §10.
+Questo documento specifica il **Mosaix Format**, versione 1.3.1. Il nome viene dal mosaico: ogni nota è una tessera che sta in piedi da sola, e l'immagine esiste solo nell'insieme. È rilasciato con licenza [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/): si può copiare, adattare e ridistribuire, anche commercialmente, citando l'autore e rilasciando le derivate con la stessa licenza. Il nome "Mosaix Format" e la numerazione di versione fanno parte della specifica: un vault può dichiararsi conforme a "Mosaix 1.0" solo se soddisfa il §10.
 
 Le parole chiave DEVE, NON DEVE, DOVREBBE, NON DOVREBBE e PUÒ vanno interpretate come in RFC 2119 (MUST, MUST NOT, SHOULD, SHOULD NOT, MAY).
 
@@ -67,8 +67,8 @@ Note:
 
 - `summary` NON DEVE ripetere il titolo e NON DEVE iniziare con "Questa nota…" o equivalente. Si scrive per chi non ha aperto la nota. Se `question` è presente, `summary` DOVREBBE rispondervi.
 - **Formato e generazione di `id`.** `id` DEVE essere un ULID valido: 26 caratteri nell'alfabeto Crockford Base32 (`0123456789ABCDEFGHJKMNPQRSTVWXYZ`), con il primo carattere tra `0` e `7`. I generatori DEVONO produrre un nuovo ULID casuale per ogni nota alla creazione. `id` sopravvive ai rinomini: se una voce di `links` è un ULID valido, i checker la risolvono prima sull'`id` delle altre note. Un `id` mancante o non valido genera un **avviso** (non un errore) in v1.x; da v2.0 diventa un errore.
-- **Alias.** Un vault PUÒ scrivere qualunque chiave CORE con un alias dichiarato nella nota meta (§5.4); i checker trattano un alias dichiarato come la chiave canonica. I seguenti alias sono riconosciuti di default, così che i vault creati prima di questa versione restino conformi: `mcp_entita` → `entities`, `mcp_relazioni` → `relations`, `mcp_collegamenti` → `links`, `mcp_rev` → `rev`, `aggiornato` → `updated`, `titolo` → `title`, `riassunto` → `summary`, `parole_chiave` → `keywords`, `origine` → `origin`, `data_fatto` → `as_of`; nelle voci di entità e relazioni, `nome` → `name`, `tipo` → `type`, `da` → `from`, `a` → `to`; e i valori di tipo entità `persona azienda prodotto progetto strumento luogo documento evento` → `person company product project tool place document event`.
-- `entities` DOVREBBE elencare al massimo 12 voci. Una nota che nomina più cose di così di solito risponde a più di una domanda (R1); un checker segnala l'eccesso come avviso. I MOC e la nota meta sono esenti: elencare è il loro compito.
+- **Alias.** Un vault PUÒ scrivere qualunque chiave CORE con un alias dichiarato nella nota meta (§5.4); i checker trattano un alias dichiarato come la chiave canonica. I seguenti alias sono riconosciuti di default, così che i vault creati prima di questa versione restino conformi: `mcp_entita` → `entities`, `mcp_relazioni` → `relations`, `mcp_collegamenti` → `links`, `mcp_rev` → `rev`, `aggiornato` → `updated`, `titolo` → `title`, `riassunto` → `summary`, `parole_chiave` → `keywords`, `origine` → `origin`, `data_fatto` → `as_of`, `domanda` → `question`; nelle voci di entità e relazioni, `nome` → `name`, `tipo` → `type`, `da` → `from`, `a` → `to`; e i valori di tipo entità `persona azienda prodotto progetto strumento luogo documento evento` → `person company product project tool place document event`.
+- `entities` DOVREBBE elencare al massimo 12 voci. Una nota che nomina più cose di così di solito risponde a più di una domanda (R1); un checker segnala l'eccesso come nota informativa (§10). I MOC e la nota meta sono esenti: elencare è il loro compito.
 - L'ordine canonico delle chiavi è `title · id · updated · [chiavi di dominio] · question · summary · keywords · entities · relations · links · rev · origin · as_of`. Gli strumenti DOVREBBERO preservarlo.
 - **Il corpo non viene mai toccato dalle operazioni sui metadati.** Qualunque processo che riscrive il frontmatter DEVE lasciare il corpo identico byte per byte.
 
@@ -169,9 +169,9 @@ Il vault DEVE avere una nota che elenca ciò che non si sa ancora o è contraddi
 
 ### 5.4 Nota meta
 
-Il vault DEVE avere una nota (`_meta/Conventions.md`, oppure un `README.md` / `CLAUDE.md` alla radice) che dichiara: il contratto delle cartelle (a quale domanda risponde ciascuna), la convenzione di affidabilità scelta (§3.2), le chiavi di dominio e i loro valori (§3.3), la tassonomia dei tag con ogni tag in uso, eventuali alias per le chiavi CORE, eventuali tipi di entità aggiuntivi, un eventuale vocabolario chiuso di relazioni, eventuali cartelle payload, e le persone responsabili delle aree. La tassonomia PUÒ vivere in una nota propria dentro `_meta/`. **Un tag usato in una nota e assente dalla tassonomia è un avviso di conformità.** La tassonomia si aggiorna nella stessa modifica che introduce il tag.
+Il vault DEVE avere una nota (`_meta/Conventions.md`, oppure un `README.md` / `CLAUDE.md` alla radice) che dichiara: il contratto delle cartelle (a quale domanda risponde ciascuna), la convenzione di affidabilità scelta (§3.2), le chiavi di dominio e i loro valori (§3.3), la tassonomia dei tag con ogni tag in uso, eventuali alias per le chiavi CORE, eventuali tipi di entità aggiuntivi, un eventuale vocabolario chiuso di relazioni, eventuali cartelle payload, e le persone responsabili delle aree. La tassonomia PUÒ vivere in una nota propria dentro `_meta/`. **Un tag usato in una nota e assente dalla tassonomia è segnalato come nota informativa (§10).** La tassonomia si aggiorna nella stessa modifica che introduce il tag.
 
-La nota meta dichiara questi elementi nel proprio frontmatter, così che gli strumenti possano leggerli. Questo blocco fa parte della 1.0: il checker di riferimento lo legge (`aliases`, `entity_types`, `relation_types`, `payload`, e `tags` come tassonomia).
+La nota meta dichiara questi elementi nel proprio frontmatter, così che gli strumenti possano leggerli. Questo blocco fa parte della 1.0: il checker di riferimento lo legge (`aliases`, `entity_types`, `entity_registry`, `relation_types`, `relation_vocabulary`, `payload`, e `tags` come tassonomia).
 
 
 ```yaml
@@ -188,6 +188,20 @@ maintainers: [{name: A. Fiorino, area: mercato}]
 ```
 
 Tutte opzionali tranne `mosaix`.
+
+Due blocchi opzionali, disponibili dalla 1.2, danno più struttura alla tassonomia di entità e relazioni. Un vault che li omette resta conforme.
+
+- **`entity_registry`** estende `entity_types`: una mappa da un tipo di entità ai suoi `aliases` e a una `description` facoltativa. Un checker DEVE accettare come `type` valido sia il nome canonico sia ogni alias elencato. `description` è per le persone e non viene mai validata.
+- **`relation_vocabulary`** dichiara i tipi di relazione del vault: una mappa da un tipo di relazione a liste facoltative `from` e `to` di tipi di entità e a una `description` facoltativa. Se presente prende il posto di `relation_types`, e una relazione il cui `type` non vi compare è un avviso (W002). Un checker PUÒ anche avvisare quando i tipi di entità ai due lati non corrispondono a `from` o `to`; non segnala mai un errore per nessuno dei due casi.
+
+```yaml
+entity_registry:
+  department: {aliases: [dipartimento, reparto], description: "Unità organizzativa"}
+  regulation: {aliases: [normativa], description: "Norma o standard di settore"}
+relation_vocabulary:
+  owns: {from: [company], to: [product, department]}
+  supplies: {from: [company], to: [company]}
+```
 
 ## 6. Documenti composti
 
@@ -233,7 +247,7 @@ Un dossier è una nota nella cartella riservata `_dossier/`, CONSIGLIATA in `_do
 | `dossier.kind` | stringa | ciò attorno a cui il dossier raccoglie: una parola **libera** scelta dal titolare o dal modello (`cliente`, `applicazione`, `documento`, …) |
 | `dossier.criterion.description` | stringa | la regola di appartenenza in linguaggio naturale, scritta in modo che valga anche per le note che non esistono ancora |
 | `dossier.criterion.filters` | mappa (opzionale) | filtri per la macchina, devono valere tutti: `folders`, `types`, `entities`, `documents` (elenchi) |
-| `dossier.origin` | enum | chi l'ha fatto: `document` (automatico, uno per documento sorgente), `model` (proposto da un processo automatico, approvato da una persona), `owner` (fatto da una persona) |
+| `dossier.origin` | enum | chi l'ha fatto: `document` (automatico, uno per documento sorgente), `model` (proposto da un processo automatico, approvato da una persona), `owner` (fatto da una persona). Non è l'`origin` della nota (§3.1): stesso nome di chiave, valori diversi, letto solo dentro la mappa `dossier` |
 | `members` | elenco di titoli | le note che rispondono al criterio, all'ultimo calcolo |
 | `added` | elenco di titoli (opzionale) | note aggiunte a mano da una persona |
 | `excluded` | elenco di titoli (opzionale) | note tolte a mano da una persona |
@@ -313,7 +327,7 @@ Altri host noti che leggono il substrato (§2): Logseq, Foam, Dendron, Zettlr, e
 
 ## 10. Conformità
 
-Un vault è **conforme a Mosaix 1.0** quando un controllo sui suoi file riporta zero errori per:
+Un vault è **conforme a Mosaix 1.3** quando un controllo sui suoi file riporta zero errori per:
 
 | Controllo | Regola |
 |---|---|
@@ -330,7 +344,9 @@ Un vault è **conforme a Mosaix 1.0** quando un controllo sui suoi file riporta 
 | ogni dossier porta `dossier.kind` e `dossier.criterion.description` | §6.1 |
 | nessuna nota elencata in `excluded` di un dossier compare nei suoi `fragments` o `links` | §6.1 |
 
-e zero o più **avvisi** per: tag non dichiarati nella tassonomia, chiavi di dominio non dichiarate, `rev` più vecchio del corpo (metadati obsoleti), note senza alcun marcatore di affidabilità, più di 12 `entities` su una nota che non è un MOC, un dossier i cui `fragments` differiscono da `members` ∪ `added` − `excluded` (dossier vecchio), un `origin` di dossier fuori dai valori ammessi.
+e zero o più **avvisi** per: chiavi di dominio non dichiarate, `rev` più vecchio del corpo (metadati obsoleti, solo con `--check-rev`), `id` mancante o non ULID valido (diventa errore nella v2.0), un tipo di entità né nell'insieme base né dichiarato nella nota meta, un tipo di relazione fuori da `relation_types` o `relation_vocabulary` dichiarati, un dossier i cui `fragments` differiscono da `members` ∪ `added` − `excluded` (dossier vecchio), un `origin` di dossier fuori dai valori ammessi.
+
+Un checker riporta anche **note informative**, che non incidono mai sulla conformità né sul codice di uscita: più di 12 `entities` su una nota che non è un MOC, note senza alcun marcatore di affidabilità, tag non dichiarati nella tassonomia. Fino alla 1.2.1 queste tre erano avvisi.
 
 Un checker di riferimento, `audit_reference.py`, accompagna questa specifica. Usa solo la libreria standard di Python e produce la tabella sopra. Il suo output è il rapporto di conformità.
 
@@ -338,7 +354,7 @@ Un checker di riferimento, `audit_reference.py`, accompagna questa specifica. Us
 
 Le versioni seguono `MAJOR.MINOR.PATCH`. Una versione MINOR può aggiungere chiavi opzionali, tipi di nota o avvisi; non trasforma mai un vault conforme in uno non conforme. Una versione MAJOR può farlo. I vault DOVREBBERO dichiarare la versione a cui puntano nella nota meta (`mosaix: "1.3"`).
 
-Introdotto in 1.1.0: `id` — identificatore ULID stabile (decima chiave CORE, avviso fino alla v2.0). Introdotto in 1.2.0: `origin` (chi ha scritto la nota: `human`, `distilled` o `observed`; alias `origine`) e `as_of` (quando il fatto descritto era vero; alias `data_fatto`) — entrambi opzionali, raccomandati. Introdotto in 1.3.0: i **dossier** (§6.1) — documenti composti raccolti da un criterio salvato, con aggiunte ed esclusioni manuali che nessun passo automatico annulla — e la cartella riservata `_dossier/`. In discussione per una versione futura: una chiave `question` che registra la singola domanda a cui la nota risponde; un vocabolario chiuso di relazioni obbligatorio; un registro delle entità con alias.
+Introdotto in 1.1.0: `id` — identificatore ULID stabile (decima chiave CORE, avviso fino alla v2.0). Introdotto in 1.2.0: `question` (la singola domanda a cui la nota risponde; alias `domanda`), `origin` (chi ha scritto la nota: `human`, `distilled` o `observed`; alias `origine`) e `as_of` (quando il fatto descritto era vero; alias `data_fatto`) — tutti opzionali, raccomandati — e i blocchi opzionali della nota meta `entity_registry` e `relation_vocabulary` (§5.4). Introdotto in 1.3.0: i **dossier** (§6.1) — documenti composti raccolti da un criterio salvato, con aggiunte ed esclusioni manuali che nessun passo automatico annulla — e la cartella riservata `_dossier/`. La 1.3.1 è una patch: allinea questo testo al checker di riferimento e non cambia nessuna regola. In discussione per una versione futura: un vocabolario chiuso di relazioni obbligatorio; la validazione di `question`, `origin` e `as_of` quando presenti.
 
 ## 12. Riconoscimenti e provenienza
 
