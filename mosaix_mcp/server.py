@@ -202,10 +202,36 @@ TOOLS = [
         },
     },
     {
+        "name": "update_dossier",
+        "description": (
+            "Change a dossier (§6.1) and save it as a new version: the previous one is kept as *_superseded "
+            "with the same id (R7). `members` replaces the computed list; `add` and `exclude` record a person's "
+            "choices. fragments and links are recomputed (members + added - excluded). An exclusion is a "
+            "decision: use `unexclude` only when a person explicitly asks. The body is never touched."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "path": {"type": "string", "description": "Path or stem of the dossier note"},
+                "members": {"type": "array", "items": {"type": "string"},
+                            "description": "Optional: the notes that now answer the criterion (replaces members)"},
+                "add": {"type": "array", "items": {"type": "string"}, "description": "Notes a person adds by hand"},
+                "exclude": {"type": "array", "items": {"type": "string"}, "description": "Notes a person takes out"},
+                "unexclude": {"type": "array", "items": {"type": "string"},
+                              "description": "Only on a person's explicit request: undo exclusions"},
+                "remove_added": {"type": "array", "items": {"type": "string"}, "description": "Undo manual additions"},
+                "criterion": {"type": "string", "description": "Optional: new criterion description"},
+                "basis": {"type": "string", "enum": ["document", "model", "owner"]},
+                "supersede": {"type": "boolean", "description": "Keep the previous version (default true)"},
+            },
+            "required": ["path"],
+        },
+    },
+    {
         "name": "check",
         "description": (
-            "Run the Mosaix §10 conformance check. "
-            "If path is given, checks one note; otherwise checks the entire vault."
+            "Run the Mosaix §10 conformance check with the reference checker. Checks against the version "
+            "the vault declares (1.x or 2.0) unless target is given. If path is given, returns that note's findings."
         ),
         "inputSchema": {
             "type": "object",
@@ -213,7 +239,8 @@ TOOLS = [
                 "path": {
                     "type": "string",
                     "description": "Optional: relative path for a single-note check. Omit for full vault.",
-                }
+                },
+                "target": {"type": "string", "description": "Optional: check against this version (1.3 or 2.0)"},
             },
         },
     },
@@ -403,9 +430,16 @@ def _call_tool(name: str, args: dict, state: _ServerState) -> dict:
         elif name == "read_dossier":
             index = state.require_index()
             result = index.read_dossier(args["path"])
+        elif name == "update_dossier":
+            index = state.require_index()
+            result = index.update_dossier(
+                args["path"], add=args.get("add"), exclude=args.get("exclude"), members=args.get("members"),
+                unexclude=args.get("unexclude"), remove_added=args.get("remove_added"),
+                criterion=args.get("criterion"), basis=args.get("basis"),
+                supersede=bool(args.get("supersede", True)))
         elif name == "check":
             index = state.require_index()
-            result = index.check(args.get("path"))
+            result = index.check(args.get("path"), target=args.get("target"))
         elif name == "list_notes":
             index = state.require_index()
             result = index.list_notes(tag=args.get("tag"), note_type=args.get("type"),

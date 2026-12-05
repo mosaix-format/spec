@@ -42,9 +42,10 @@ python -m mosaix_mcp /path/to/vault --verbose
 | `delete_note` | Delete a note; refuses if other notes link to it unless `force: true` |
 | `search` | Case-insensitive substring search across summary, keywords, title (or any field) |
 | `compose` | Assemble a `type: document` note or a dossier (§6.1) from its fragments |
-| `list_dossiers` | List the dossiers (§6.1): kind, origin, criterion, number of notes, stale flag |
+| `list_dossiers` | List the dossiers (§6.1): kind, basis, criterion, number of notes, stale flag |
 | `read_dossier` | One dossier with its resolved notes (members + added − excluded): title, path, summary, status |
-| `check` | Run §10 conformance check on one note or the whole vault |
+| `update_dossier` | Change a dossier (add, exclude, new members, criterion, basis) and save it as a new version (R7) |
+| `check` | Run the §10 check with the reference checker, by the version the vault declares (or `target`) |
 | `list_notes` | List notes with optional `tag` / `type` filter, sorted by `updated` |
 
 ### `read_note`
@@ -168,16 +169,27 @@ Assembles a `type: document` note by concatenating its `fragments` bodies, separ
 ### `list_dossiers` / `read_dossier`
 
 A dossier (spec §6.1) is a note in `_dossier/` with a `dossier` map: `kind`, `criterion.description`
-(plus optional `filters`) and `origin` (`document`, `model`, `owner`). Its notes are
+(plus optional `filters`) and `basis` (`document`, `model`, `owner`; called `origin` before 2.0, still read). Its notes are
 `members` + `added` − `excluded`; an exclusion is a decision no automated step undoes. Italian aliases
 (`tipo`, `criterio`, `descrizione`, `membri`, `aggiunte`, `esclusioni`, `link_esterni`, …) are read
 as canonical, so dossiers written by vault-mcp work unchanged.
 
-- `list_dossiers({kind?})` → `[{path, title, kind, origin, criterion, notes, stale, updated}]`
-- `read_dossier({path})` → `{path, title, summary, kind, origin, criterion, added, excluded, external_links, notes: [{stem, path, title, summary, status}], stale}`
+- `list_dossiers({kind?})` → `[{path, title, kind, basis, origin, criterion, notes, stale, updated}]` (`origin` repeats `basis` for 1.x clients; superseded versions are not listed)
+- `read_dossier({path})` → `{path, title, summary, kind, basis, origin, criterion, added, excluded, external_links, notes: [{stem, path, title, summary, status}], stale}`
 
 `compose` on a dossier uses the resolved notes, not a possibly stale `fragments` list. `check`
-reports E016 (no `kind` / criterion), E017 (an excluded note listed), W010 (stale), W011 (unknown origin).
+reports E016 (no `kind` / criterion), E017 (an excluded note listed), W010 (stale), W011 (unknown basis), W012 (`origin` still written).
+
+### `update_dossier`
+
+`update_dossier({path, members?, add?, exclude?, unexclude?, remove_added?, criterion?, basis?, supersede?})`
+recomputes `fragments` = `links` = members + added − excluded (existing notes only), refreshes
+`members_rev` and `updated`, and writes the dossier as a new version: the previous one is kept as
+`*_superseded.md` with the same `id`, so links by id keep pointing at the current one. The body is never
+touched. `unexclude` is for a person's explicit request only: an exclusion is a decision.
+
+From 2.0, `write_note` also gives a note without `id` one (the id of the version it replaces, or a new ULID),
+and rejects a malformed `id`, `question`, `origin` or `as_of`, and a dossier without kind or criterion.
 
 ### `check`
 
