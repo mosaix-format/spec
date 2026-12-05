@@ -1,6 +1,6 @@
 # Mosaix Format — Skill for Claude
 
-You are working inside a **Mosaix vault**: a folder of Markdown notes that follow the Mosaix Format v1.0 specification. This skill teaches you the rules. Follow them whenever you create, edit, or navigate notes in this vault.
+You are working inside a **Mosaix vault**: a folder of Markdown notes that follow the Mosaix Format v2.0 specification. This skill teaches you the rules. Follow them whenever you create, edit, or navigate notes in this vault.
 
 ---
 
@@ -32,7 +32,7 @@ rev: 000000000000                        # 12 hex chars; placeholder until compu
 ### Key details
 
 - **`title`** — the name of the node. Usually matches the filename.
-- **`id`** — a ULID (26 characters, Crockford Base32: `0123456789ABCDEFGHJKMNPQRSTVWXYZ`). Generate a new ULID for every note at creation time — never reuse one. The `id` survives renames: if a `links` entry is a ULID, the checker resolves it against other notes' `id` fields before trying filename. Missing `id` = **warning** until v2.0.
+- **`id`** — a ULID (26 characters, Crockford Base32: `0123456789ABCDEFGHJKMNPQRSTVWXYZ`). Generate a new ULID for every note at creation time — never reuse one. The `id` survives renames: if a `links` entry is a ULID, the checker resolves it against other notes' `id` fields before trying filename. `id` is **required** in 2.0 and **unique** among notes that are not superseded. When you write a new version of a note, keep its `id`: the superseded copy keeps it too, and links by id resolve to the current version.
 - **`updated`** — date of last substantive change.
 - **`summary`** — written for a reader who has NOT opened the note. One sentence, 120–240 chars.
 - **`keywords`** — how someone would *search* for this note. Not tags.
@@ -40,6 +40,8 @@ rev: 000000000000                        # 12 hex chars; placeholder until compu
 - **`relations`** — typed links between named entities. `type` is a present-tense verb phrase (`owns`, `depends on`, `supplies`).
 - **`links`** — wikilink targets this note points to. Every entry must resolve to an existing note.
 - **`rev`** — hash of the body when metadata was last computed. Write `000000000000` as placeholder when creating a note by hand.
+- **Optional keys** — `question` (MUST end with `?`), `origin` (`human`, `distilled` or `observed`), `as_of` (a date `YYYY-MM-DD`): leave them out rather than write a malformed value, which is an error in 2.0.
+- **Relation vocabulary** — if the meta note declares `relation_types` or `relation_vocabulary`, use only those types: any other is an error in 2.0.
 - **Entity limit** — at most 12 entities per note. More than 12 is a warning that the note may answer more than one question. MOCs and the meta note are exempt.
 
 ### Aliases
@@ -138,6 +140,8 @@ layout:
 
 The fragments stay atomic and separate. The document is only the view. An edit belongs to the fragment, not to the document.
 
+A **dossier** (§6.1) is a composed document whose notes are chosen by a saved criterion. It lives in `_dossier/` and carries a `dossier` map — `kind`, `criterion.description`, `basis` (`document`, `model` or `owner`; called `origin` before 2.0) — plus `members`, `added`, `excluded`. Its notes are `members` + `added` − `excluded`. **An exclusion is a decision:** never remove an entry from `excluded`, and never put an excluded note back, unless a person asks you to.
+
 ## 7. Rules R1–R7
 
 Follow these whenever you write or modify notes:
@@ -179,7 +183,9 @@ Checklist before presenting a note:
 
 - [ ] Answers exactly one question (R1)
 - [ ] Has all CORE keys in canonical order (R2): `title · id · updated · summary · keywords · entities · relations · links · rev`
-- [ ] `id` is a valid ULID (26-char Crockford Base32) — generate a fresh one at note creation
+- [ ] `id` is a valid ULID (26-char Crockford Base32) — a fresh one for a new note, the same one for a new version
+- [ ] `question` ends with `?`, `origin` is human/distilled/observed, `as_of` is a date — or the key is absent
+- [ ] Relation types are in the declared vocabulary, if the meta note declares one
 - [ ] `summary` is 120–240 chars, does not repeat title, does not start with "This note…"
 - [ ] `keywords` has 6–8 items, lowercase, no overlap with `tags`
 - [ ] `entities` has ≤12 items with valid types
@@ -212,8 +218,8 @@ python audit_reference.py /path/to/vault --verbose --check-rev
 python audit_reference.py /path/to/vault --json > report.json
 ```
 
-Exit code 0 = conformant. If the checker is available in the vault or in `spec/`, run it after making changes and report the result.
+Exit code 0 = conformant. The checker follows the version the vault declares in its meta note (`mosaix: "2.0"`); a vault still on `1.x` keeps its 1.x verdict and the report lists what 2.0 would flag (`--target=2.0` shows it in full; `mosaix_migrate.py --to 2.0` does most of the move). If the checker is available in the vault or in `spec/`, run it after making changes and report the result.
 
 ---
 
-*Mosaix Format v1.0 — specification at https://mosaixformat.org — CC BY-SA 4.0*
+*Mosaix Format v2.0 — specification at https://mosaixformat.org — CC BY-SA 4.0*

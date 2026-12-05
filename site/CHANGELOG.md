@@ -1,5 +1,24 @@
 # Changelog — Mosaix Format
 
+## 2.0.0 — unreleased (draft, RFC 0001)
+
+MAJOR (GOVERNANCE §1). A vault that declares 1.x keeps its verdict: the checker validates against the declared version. Specification: `Mosaix-Format-v2.0.en.md` (normative) and `.it.md`; the 1.3 files stay.
+
+- **`id` required** (E018 missing, E019 invalid; W003/W004 in 1.x mode).
+- **`id` unique** among notes that are not superseded (E020). A superseded version (R7) may keep the id of the note that replaced it, as the reference MCP server writes it; an id reference resolves to the current version. The checker used to resolve it to whichever note it read last.
+- **`question`, `origin`, `as_of` validated when present** (E021, E022, E023). `updated` that is not a date is a warning (W014).
+- **A declared relation vocabulary is closed** (E024; W002 in 1.x mode). Declaring one stays optional; a mandatory vocabulary was considered and rejected.
+- **`dossier.origin` → `dossier.basis`**, Italian `base`. `origin`/`origine` inside the `dossier` map are still read, with a warning (W012). W011 now names `basis`.
+- **Version-aware checker.** Reads `mosaix:` from the meta note: 1.x → 1.x rules, same verdict and exit code, the 2.0 findings listed as info I004 and counted in `would_fail_2_0`; 2.x or nothing → 2.0. `--target=1.3|2.0` overrides. GOVERNANCE §5 rewritten: one declaration per vault, the per-note `mosaix_version` is dropped.
+- **`mosaix_migrate.py --to 2.0 [--apply]`:** adds missing ids, re-ids duplicates (the oldest keeps the id) and lists the links to check, renames `origin` → `basis` in dossiers, lists what needs a person, and declares 2.0 only when the vault checks clean.
+- **Superseded versions are not orphans** (E007): R7 keeps them in place, and the copy a tool makes when it replaces a note has no incoming link by construction. Applies in 1.x mode too (it only removes errors).
+- **Checker output:** every finding carries its code (`findings` in the JSON report).
+- **`mosaix_init.py`** scaffolds vaults declaring 2.0.
+- **MCP server 2.0.0:** new `update_dossier` (members / add / exclude / criterion / basis; fragments and links recomputed; saved as a new version, the previous one kept as `*_superseded` with the same id). `check` runs the reference checker (vendored as `mosaix_mcp/_audit.py`), by declared version or `target`. `write_note` gives a note without `id` one (the replaced version's, or a new ULID) and rejects malformed `id`, `question`, `origin`, `as_of` and dossiers without kind or criterion. Nested maps are written as flow maps (the `dossier` block was written as a Python dict). `list_dossiers` skips superseded versions; dossiers return `basis` and, for 1.x clients, `origin`.
+- **PyPI library `mosaix-format` 2.0.0:** `validate_vault` runs the reference checker (vendored as `mosaix/_audit.py`, kept identical by a test), so it validates dossiers and follows the declared version; `Report` gains `info`, `target`, `declared`, `would_fail_2_0`; `validate_note` checks the dossier map and the 2.0 key rules; CLI `--target`.
+- **Example vaults** declare 2.0 and pass with zero warnings. **Skills** updated (2.0 rules, dossiers and `basis`, versions). **Site:** `spec.html`, landing page and `llms.txt` point to 2.0; the 1.3 text stays downloadable.
+- **Conformance corpus:** `v2_clean`, `v2_broken`, `v1_declared_broken`; 51/51 pass.
+
 ## 1.3.1 — 2026-12-05
 
 Patch release (GOVERNANCE §1): the text now says what the reference checker already does. No rule changes; no vault changes conformance.

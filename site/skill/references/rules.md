@@ -1,4 +1,4 @@
-# Mosaix Format v1.0 — Rules (§7)
+# Mosaix Format v2.0 — Rules (§7)
 
 R1–R5 are verifiable from files. R6–R7 are process rules the meta note commits to.
 
