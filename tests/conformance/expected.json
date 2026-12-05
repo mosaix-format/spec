@@ -51,5 +51,9 @@
   "edge-cases/entity_registry/":      {"errors": [], "warnings": []},
   "edge-cases/relation_vocabulary/":  {"errors": [], "warnings": ["W002"]},
   "edge-cases/dossier_valid/":        {"errors": [], "warnings": []},
-  "edge-cases/dossier_broken/":       {"errors": ["E016", "E017"], "warnings": ["W010", "W011"]}
+  "edge-cases/dossier_broken/":       {"errors": ["E016", "E017"], "warnings": ["W010", "W011"]},
+
+  "edge-cases/v2_clean/":            {"errors": [], "warnings": []},
+  "edge-cases/v2_broken/":           {"errors": ["E018", "E019", "E020", "E021", "E022", "E023", "E024"], "warnings": ["W012", "W014"]},
+  "edge-cases/v1_declared_broken/":  {"errors": [], "warnings": ["W002", "W003", "W004"]}
 }

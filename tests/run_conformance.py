@@ -69,6 +69,16 @@ CODE_SIG: dict[str, str] = {
     "E015": "entities coverage",
     "E016": "dossier without `",
     "E017": "dossier lists excluded note",
+    # 2.0 codes; E024 and E018 before W002 and W003, whose messages share a prefix
+    "E018": "(required in 2.0",
+    "E019": "(not a ULID)",
+    "E020": "duplicate `id`",
+    "E021": "question does not end",
+    "E022": ": origin `",
+    "E023": "as_of `",
+    "E024": "not in the declared vocabulary",
+    "W012": "write `basis`",
+    "W014": ": updated `",
     "W002": "relation type `",
     # W003 must come before E002: both contain "missing `" but W003 is more specific
     "W003": "missing `id`",
@@ -76,7 +86,7 @@ CODE_SIG: dict[str, str] = {
     "W006": "meta note declares no tags",
     "W008": "rev may be stale",
     "W010": "stale dossier",
-    "W011": "dossier origin `",
+    "W011": "dossier basis `",
     # Info notices (non-blocking, §10): reported under "info" in the JSON output.
     "I001": "entities (>12)",
     "I002": "no reliability marker",

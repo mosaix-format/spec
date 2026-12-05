@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-audit_reference.py — reference conformance checker for Mosaix Format v1.3.1 (§10).
+audit_reference.py — reference conformance checker for Mosaix Format v2.0 (§10), with a 1.x mode.
 
 Standard library only. Read-only.
 
@@ -13,7 +13,13 @@ CI can distinguish "clean" (0) from "acceptable but noisy" (2) from "broken" (1)
 INFO messages are shown with --verbose and do not affect the exit code.
 
 Usage:
-    python audit_reference.py <vault_dir> [--json] [--check-rev] [--verbose] [--exclude=path1,path2]
+    python audit_reference.py <vault_dir> [--json] [--check-rev] [--verbose] [--exclude=path1,path2] [--target=1.3|2.0]
+
+Target version (§11, GOVERNANCE §5): the checker validates against the version the vault declares
+in its meta note (`mosaix: "1.3"`). A vault declaring 1.x is checked with the 1.x rules and keeps
+its 1.x verdict and exit code; findings that would be errors or warnings under 2.0 are listed as
+info I004 and counted in `would_fail_2_0`. A vault declaring 2.x, or nothing, is checked as 2.0.
+--target= overrides the declaration.
 
 --check-rev   also compare `rev` with sha256(body)[:12] (warning only; implementations
               may normalise the body differently, so a mismatch is a hint, not a verdict).
@@ -27,8 +33,8 @@ Canonical vocabulary is English (§3.1). Italian names used by pre-1.1 vaults ar
 as default aliases (KEY_ALIASES, ITEM_ALIASES, VALUE_ALIASES) and reported by their
 canonical name.
 
-`id` (10th CORE key): a missing or invalid ULID is reported as a WARNING in v1.x, not an
-error, so that existing vaults without `id` remain conformant. From v2.0 it will be an error.
+`id` (10th CORE key): required and unique from v2.0 (E018, E019, E020). In 1.x mode a missing or
+invalid ULID is a warning (W003, W004), as in 1.x.
 `links` entries that are valid ULIDs are resolved id-first (against other notes' `id` fields);
 plain strings fall back to filename resolution as before.
 
@@ -49,6 +55,9 @@ ENTITY_TYPES = {"person", "company", "product", "project", "tool", "place", "doc
 # ULID: 26 chars, Crockford Base32, first char 0–7 (48-bit timestamp, no overflow).
 # Required on every note (§3.1, 10th CORE key); missing/invalid = warning until v2.0.
 ULID_RE = re.compile(r"^[0-7][0-9A-HJKMNP-TV-Z]{25}$")
+DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+NOTE_ORIGINS = {"human", "distilled", "observed"}
+NOTE_ORIGIN_ALIASES = {"umano": "human", "persona": "human", "distillato": "distilled", "osservato": "observed"}
 
 # Default aliases (§3.1, §3.2, §3.4, §6, §6.1). A vault may declare more in its meta note.
 KEY_ALIASES = {
@@ -63,10 +72,11 @@ KEY_ALIASES = {
 }
 # §6.1 dossiers: keys inside the `dossier` map, its `criterion` and its `filters`; values of `origin`
 DOSSIER_ALIASES = {"tipo": "kind", "criterio": "criterion", "descrizione": "description", "filtri": "filters",
-                   "origine": "origin", "cartelle": "folders", "tipi": "types", "entita": "entities",
+                   "origine": "basis", "origin": "basis", "base": "basis", "cartelle": "folders", "tipi": "types", "entita": "entities",
                    "documenti": "documents"}
-DOSSIER_ORIGINS = {"document", "model", "owner"}
-DOSSIER_ORIGIN_ALIASES = {"documento": "document", "catalogo": "document", "modello": "model",
+DOSSIER_BASES = {"document", "model", "owner"}
+DOSSIER_DEPRECATED = {"origin", "origine"}   # 2.0: renamed `basis` (W012)
+DOSSIER_BASIS_ALIASES = {"documento": "document", "catalogo": "document", "modello": "model",
                           "proprietario": "owner", "titolare": "owner"}
 ITEM_ALIASES = {"nome": "name", "tipo": "type", "da": "from", "a": "to"}
 VALUE_ALIASES = {
@@ -113,6 +123,13 @@ _FALLBACK_E: dict[str, str] = {
     "E015": "vault: entities coverage {n}/{total} = {pct} (<80%)",
     "E016": "{rel}: dossier without `{key}` (§6.1)",
     "E017": "{rel}: dossier lists excluded note `{note}` in fragments or links (§6.1)",
+    "E018": "{rel}: missing `id` (required in 2.0; generate a ULID)",
+    "E019": "{rel}: invalid `id` `{value}` (not a ULID)",
+    "E020": "{rel}: duplicate `id` {value}, also on {other}",
+    "E021": "{rel}: question does not end with `?`",
+    "E022": "{rel}: origin `{value}` not one of human, distilled, observed",
+    "E023": "{rel}: as_of `{value}` is not a date YYYY-MM-DD",
+    "E024": "{rel}: relation type `{type}` not in the declared vocabulary",
 }
 
 _FALLBACK_W: dict[str, str] = {
@@ -123,13 +140,16 @@ _FALLBACK_W: dict[str, str] = {
     "W008": "{rel}: rev may be stale (hint only)",
     "W009": "{rel}: entity type `{type}` not in base set nor declared in meta note",
     "W010": "{rel}: dossier fragments differ from members + added - excluded (stale dossier)",
-    "W011": "{rel}: dossier origin `{value}` not one of document, model, owner",
+    "W011": "{rel}: dossier basis `{value}` not one of document, model, owner",
+    "W012": "{rel}: dossier key `origin` is deprecated, write `basis`",
+    "W014": "{rel}: updated `{value}` is not a date YYYY-MM-DD",
 }
 
 _FALLBACK_I: dict[str, str] = {
     "I001": "{rel}: {count} entities (>12); is this one question? (R1)",
     "I002": "{rel}: no reliability marker",
     "I003": "{rel}: tag #{tag} not declared in meta note",
+    "I004": "{rel}: {new} under 2.0 — {detail}",
 }
 
 
@@ -468,23 +488,35 @@ def normalise(fm: dict, extra_key_aliases: dict | None = None) -> dict:
 def _canon_dossier(d: dict) -> dict:
     """The `dossier` map (§6.1) with its aliased keys and values made canonical, at every level."""
     out = {}
+    deprecated = False
     for k, v in d.items():
         canon = DOSSIER_ALIASES.get(k, k)
+        if k in DOSSIER_DEPRECATED:
+            deprecated = True
         if canon in out and canon != k:
             continue
         out[canon] = _canon_dossier(v) if isinstance(v, dict) else v
-    if isinstance(out.get("origin"), str):
-        o = out["origin"].lower()
-        out["origin"] = DOSSIER_ORIGIN_ALIASES.get(o, o)
+    if isinstance(out.get("basis"), str):
+        o = out["basis"].lower()
+        out["basis"] = DOSSIER_BASIS_ALIASES.get(o, o)
+    if deprecated and "basis" in out:
+        out["_deprecated_origin"] = True
     return out
 
 
 # ---------- audit ----------
 
-def audit(vault: Path, check_rev: bool = False, exclude: tuple[str, ...] = ()):
+def target_of(declared) -> str:
+    """'1' for a vault declaring any 1.x version, '2' otherwise (2.x or nothing declared)."""
+    v = str(declared or "").strip().strip("\"'")
+    return "1" if v.startswith("1") else "2"
+
+
+def audit(vault: Path, check_rev: bool = False, exclude: tuple[str, ...] = (), target: str | None = None):
     errors: list[str] = []
     warnings: list[str] = []
     info: list[str] = []
+    would_fail = 0  # 1.x mode: findings that are errors under 2.0
     notes: dict[str, dict] = {}       # basename -> info
     all_md: dict[str, Path] = {}      # basename -> path (includes excluded dirs, for link resolution)
 
@@ -509,6 +541,22 @@ def audit(vault: Path, check_rev: bool = False, exclude: tuple[str, ...] = ()):
         if fm and "mosaix" in fm:
             meta_decl = fm
             break
+    declared = str(meta_decl.get("mosaix", "")).strip() or None
+    mode = target_of(target if target else declared)
+    v2 = mode == "2"
+
+    def new_in_2(code: str, rel: str, detail: str, is_error: bool = True) -> None:
+        """A check that 2.0 added: reported as-is in 2.0 mode, as info I004 in 1.x mode."""
+        nonlocal would_fail
+        msg = _e(code, rel=rel, **kw_of[code]) if code.startswith("E") else _w(code, rel=rel, **kw_of[code])
+        if v2:
+            (errors if code.startswith("E") else warnings).append(msg)
+        else:
+            info.append(_i("I004", rel=rel, new=code, detail=msg.split(": ", 1)[-1]))
+            if is_error:
+                would_fail += 1
+
+    kw_of: dict[str, dict] = {}
     extra_aliases = meta_decl.get("aliases") if isinstance(meta_decl.get("aliases"), dict) else {}
     entity_types = set(ENTITY_TYPES) | {str(t).lower() for t in (meta_decl.get("entity_types") or [])}
     # entity_registry: dict[canonical_name → {aliases: [...], ...}] — §5.4
@@ -537,10 +585,20 @@ def audit(vault: Path, check_rev: bool = False, exclude: tuple[str, ...] = ()):
         notes[p.stem] = {"path": p, "fm": fm, "body": body, "rel": rel, "is_meta": is_meta}
 
     # id → stem index for id-first link resolution (§3.1 reference resolution rule)
+    # An id names a note across its versions: a superseded copy (R7) keeps the id of the note
+    # that replaced it, so uniqueness (E020) counts only notes that are not superseded, and an
+    # id reference resolves to the current version.
     id_to_stem: dict[str, str] = {}
-    for name, n in notes.items():
-        if n["fm"] and isinstance(n["fm"].get("id"), str):
-            id_to_stem[n["fm"]["id"]] = name
+    duplicate_of: dict[str, str] = {}   # stem -> stem of the current note already carrying the id
+    def _superseded(n) -> bool:
+        return str((n["fm"] or {}).get("status", "")).lower() == "superseded"
+    for name, n in sorted(notes.items(), key=lambda kv: _superseded(kv[1])):
+        if n["fm"] and isinstance(n["fm"].get("id"), str) and n["fm"]["id"]:
+            nid = n["fm"]["id"]
+            if nid not in id_to_stem:
+                id_to_stem[nid] = name
+            elif not _superseded(n):
+                duplicate_of[name] = id_to_stem[nid]
 
     incoming: dict[str, int] = defaultdict(int)
     declared_tags: set[str] = {str(t) for t in (meta_decl.get("tags") or [])}
@@ -607,14 +665,49 @@ def audit(vault: Path, check_rev: bool = False, exclude: tuple[str, ...] = ()):
         if relation_types:
             for r in fm.get("relations", []) or []:
                 if isinstance(r, dict) and str(r.get("type", "")).lower() not in relation_types:
-                    warnings.append(_w("W002", rel=rel, type=r.get("type")))
+                    if v2:
+                        errors.append(_e("E024", rel=rel, type=r.get("type")))
+                    else:
+                        warnings.append(_w("W002", rel=rel, type=r.get("type")))
+                        would_fail += 1
 
-        # id validation (warning until v2.0, then error — §3.1 backward compatibility)
+        # id: required, valid and unique in 2.0 (§3.1); warnings in 1.x mode
         note_id = fm.get("id")
         if not note_id:
-            warnings.append(_w("W003", rel=rel))
+            if v2:
+                errors.append(_e("E018", rel=rel))
+            else:
+                warnings.append(_w("W003", rel=rel))
+                would_fail += 1
         elif not ULID_RE.match(str(note_id)):
-            warnings.append(_w("W004", rel=rel, value=note_id))
+            if v2:
+                errors.append(_e("E019", rel=rel, value=note_id))
+            else:
+                warnings.append(_w("W004", rel=rel, value=note_id))
+                would_fail += 1
+        if name in duplicate_of:
+            kw_of["E020"] = {"value": note_id, "other": notes[duplicate_of[name]]["rel"]}
+            new_in_2("E020", rel, "")
+
+        # optional CORE keys, validated when present (§3.1, 2.0)
+        q = fm.get("question")
+        if isinstance(q, str) and q.strip() and not q.strip().endswith("?"):
+            kw_of["E021"] = {}
+            new_in_2("E021", rel, "")
+        o = fm.get("origin")
+        if isinstance(o, str) and o.strip():
+            ov = NOTE_ORIGIN_ALIASES.get(o.strip().lower(), o.strip().lower())
+            if ov not in NOTE_ORIGINS:
+                kw_of["E022"] = {"value": o}
+                new_in_2("E022", rel, "")
+        a = fm.get("as_of")
+        if a not in (None, "", []) and not DATE_RE.match(str(a).strip()):
+            kw_of["E023"] = {"value": a}
+            new_in_2("E023", rel, "")
+        u = fm.get("updated")
+        if u not in (None, "", []) and not DATE_RE.match(str(u).strip()):
+            kw_of["W014"] = {"value": u}
+            new_in_2("W014", rel, "", is_error=False)
 
         for target in fm.get("links", []) or []:
             t = str(target).strip()
@@ -644,9 +737,12 @@ def audit(vault: Path, check_rev: bool = False, exclude: tuple[str, ...] = ()):
                 errors.append(_e("E016", rel=rel, key="dossier.kind"))
             if not str(crit.get("description") or "").strip():
                 errors.append(_e("E016", rel=rel, key="dossier.criterion.description"))
-            origin = str(dos.get("origin") or "").strip()
-            if origin and origin not in DOSSIER_ORIGINS:
-                warnings.append(_w("W011", rel=rel, value=origin))
+            basis = str(dos.get("basis") or "").strip()
+            if basis and basis not in DOSSIER_BASES:
+                warnings.append(_w("W011", rel=rel, value=basis))
+            if dos.get("_deprecated_origin"):
+                kw_of["W012"] = {}
+                new_in_2("W012", rel, "", is_error=False)
 
             def names(k):
                 v = fm.get(k) or []
@@ -699,9 +795,13 @@ def audit(vault: Path, check_rev: bool = False, exclude: tuple[str, ...] = ()):
     for rel in reliability_missing:
         info.append(_i("I002", rel=rel))
 
+    if not v2 and would_fail:
+        info.append(f"vault: declares mosaix {declared}; {would_fail} finding(s) would be errors under 2.0")
     return {
         "vault": str(vault),
-        "mosaix": str(meta_decl.get("mosaix", "")) or None,
+        "mosaix": declared,
+        "target": "2.0" if v2 else "1.x",
+        "would_fail_2_0": would_fail if not v2 else None,
         "notes": len(notes),
         "errors": errors,
         "warnings": warnings,
@@ -723,16 +823,21 @@ def main(argv: list[str]) -> int:
     check_rev = "--check-rev" in argv
     verbose = "--verbose" in argv
     exclude: tuple[str, ...] = ()
+    target = None
     for a in argv:
         if a.startswith("--exclude="):
             exclude = tuple(x.strip() for x in a[len("--exclude="):].split(",") if x.strip())
-    r = audit(vault, check_rev=check_rev, exclude=exclude)
+        if a.startswith("--target="):
+            target = a[len("--target="):].strip()
+    r = audit(vault, check_rev=check_rev, exclude=exclude, target=target)
     if as_json:
         print(json.dumps(r, ensure_ascii=False, indent=2))
     else:
-        print(f"Mosaix 1.3 audit — {r['vault']}")
+        print(f"Mosaix {r['target']} audit — {r['vault']}" + (f" (declares {r['mosaix']})" if r["mosaix"] else ""))
         print(f"notes: {r['notes']}  errors: {len(r['errors'])}  warnings: {len(r['warnings'])}  info: {len(r['info'])}")
         print("CONFORMANT" if r["conformant"] else "NOT CONFORMANT")
+        if r.get("would_fail_2_0"):
+            print(f"under 2.0: {r['would_fail_2_0']} finding(s) would be errors (see info I004, or run with --target=2.0)")
         shown = r["errors"] + r["warnings"] if verbose else r["errors"]
         if verbose:
             shown += r["info"]

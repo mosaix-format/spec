@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 PROTOCOL_VERSION = "2024-11-05"
-SERVER_INFO = {"name": "mosaix-mcp", "version": "1.3.0"}
+SERVER_INFO = {"name": "mosaix-mcp", "version": "2.0.0"}
 
 # Instructions sent to the AI on initialize — teaches the Mosaix Format rules
 # so the AI can write conformant notes without reading the spec externally.
@@ -18,7 +18,7 @@ Mosaix Format vault server. ALWAYS load the "mosaix" skill before writing notes 
 Quick ref (the skill has details):
 - Frontmatter REQUIRED: title, updated (YYYY-MM-DD), tags (list), summary (120-240 chars, declarative), keywords (6-8 terms), entities ({name,type} list), links (wikilink targets), rev (12 hex).
 - Optional: id (ULID), question (ends with ?), origin, as_of, type, status, relations, fragments.
-- Dossiers (§6.1): notes in _dossier/ with a `dossier` map (kind, criterion.description, origin) that gather notes by a criterion; members + added - excluded = fragments. Never remove an entry from `excluded`. Start a cross-note question from list_dossiers / read_dossier.
+- Dossiers (§6.1): notes in _dossier/ with a `dossier` map (kind, criterion.description, basis — `origin` before 2.0) that gather notes by a criterion; members + added - excluded = fragments. Never remove an entry from `excluded`. Start a cross-note question from list_dossiers / read_dossier.
 - Types: atomic (default), moc, synthesis, document, meta, ledger, log.
 - Vault needs: _meta/Conventions.md (type:meta, mosaix:"1.3"), _meta/Open questions.md (type:ledger), at least one MOC.
 - Rules: one idea per note (R1), no orphans (R3), supersede don't delete (R7).
@@ -181,7 +181,7 @@ TOOLS = [
         "name": "list_dossiers",
         "description": (
             "List the vault's dossiers (§6.1): notes that gather other notes by a saved criterion. "
-            "Returns path, title, kind, origin, criterion, number of notes and whether the dossier is stale."
+            "Returns path, title, kind, basis (also as `origin`, its 1.x name), criterion, number of notes and whether the dossier is stale."
         ),
         "inputSchema": {
             "type": "object",

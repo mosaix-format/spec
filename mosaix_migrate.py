@@ -7,6 +7,14 @@ and writes updated frontmatter. Does NOT modify note bodies.
 
 Usage:
     python mosaix_migrate.py <vault_dir> [--dry-run] [--git-dates]
+    python mosaix_migrate.py <vault_dir> --to 2.0 [--apply]
+
+--to 2.0      Move a 1.x vault to Mosaix 2.0 (RFC 0001 §7). Dry run unless --apply:
+              adds a ULID `id` to notes without one; gives new ids to duplicates among
+              notes that are not superseded (keeping the id on the oldest) and lists the
+              links that pointed to the old id; renames `origin` to `basis` inside dossier
+              maps; reports what needs a person (E021–E024); and sets `mosaix: "2.0"` in
+              the meta note only if the vault then checks clean against 2.0.
 
 --dry-run     Show what would change without writing any files.
 --git-dates   Use `git log --format=%aI -1 -- <file>` for the `updated` date.
@@ -625,12 +633,180 @@ def _ensure_ledger(vault: Path, dry_run: bool) -> tuple[bool, str]:
 
 # ── Entry point ────────────────────────────────────────────────────────────────
 
+# ── Migration to 2.0 (RFC 0001 §7) ─────────────────────────────────────────────
+
+_FM_ID_RE = re.compile(r"^id:\s*(.*?)\s*$", re.M)
+_FM_KEY_RE = re.compile(r"^([A-Za-z_][\w-]*):", re.M)
+
+
+def _load_checker():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("audit_reference", Path(__file__).with_name("audit_reference.py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _insert_id(raw: str, new_id: str) -> str:
+    """Put `id:` right after `title:` (canonical order), or first if there is no title."""
+    lines = raw.split("\n")
+    for i, line in enumerate(lines):
+        if re.match(r"^(title|titolo):", line):
+            lines.insert(i + 1, f"id: {new_id}")
+            return "\n".join(lines)
+    start = 1 if lines and lines[0] == "" else 0
+    lines.insert(start, f"id: {new_id}")
+    return "\n".join(lines)
+
+
+def _dossier_basis(raw: str) -> tuple[str, int]:
+    """Rename origin/origine to basis/base inside the `dossier` map (flow or block). Returns (raw, count)."""
+    out, count, in_block = [], 0, False
+    for line in raw.split("\n"):
+        m = re.match(r"^(dossier|scheda):\s*(\{.*)$", line)
+        if m:
+            new = re.sub(r"(?<=[{,\s])origine:", "base:", line)
+            new = re.sub(r"(?<=[{,\s])origin:", "basis:", new)
+            count += new != line
+            out.append(new)
+            in_block = False
+            continue
+        if re.match(r"^dossier:\s*$", line):
+            in_block = True
+            out.append(line)
+            continue
+        if in_block:
+            if line and not line[0].isspace():
+                in_block = False
+            else:
+                new = re.sub(r"^(\s+)origine:", r"\1base:", line)
+                new = re.sub(r"^(\s+)origin:", r"\1basis:", new)
+                count += new != line
+                line = new
+        out.append(line)
+    return "\n".join(out), count
+
+
+def migrate_to_2(vault: Path, apply: bool) -> int:
+    checker = _load_checker()
+    ulid_re = re.compile(r"^[0-7][0-9A-HJKMNP-TV-Z]{25}$")
+    files = []
+    for p in sorted(vault.rglob("*.md")):
+        parts = p.relative_to(vault).parts
+        if any(part in EXCLUDED_DIRS for part in parts[:-1]):
+            continue
+        files.append(p)
+    # payload folders declared in the meta note are not notes
+    pre = checker.audit(vault, target="2.0")
+    meta = None
+    payload: tuple[str, ...] = ()
+    for p in files:
+        fm, _ = checker.parse_frontmatter(p.read_text(encoding="utf-8", errors="replace"))
+        if fm and "mosaix" in fm and (_is_meta(p, vault)):
+            meta = p
+            payload = tuple(str(x) for x in (fm.get("payload") or []))
+            break
+
+    notes = {}
+    for p in files:
+        rel = str(p.relative_to(vault)).replace("\\", "/")
+        if any(rel.startswith(x) for x in payload):
+            continue
+        text = p.read_text(encoding="utf-8", errors="replace")
+        raw, body, _ = _split_frontmatter(text)
+        if raw is None:
+            continue
+        fm = checker.normalise(checker.parse_frontmatter(text)[0] or {})
+        notes[rel] = {"path": p, "text": text, "raw": raw, "body": body, "fm": fm,
+                      "superseded": str(fm.get("status", "")).lower() == "superseded"}
+
+    changes: dict[str, list[str]] = {}
+    new_raw: dict[str, str] = {}
+
+    # 1. missing or invalid id
+    for rel, n in notes.items():
+        nid = str(n["fm"].get("id") or "").strip()
+        if not nid:
+            new_id = _ulid()
+            new_raw[rel] = _insert_id(new_raw.get(rel, n["raw"]), new_id)
+            changes.setdefault(rel, []).append(f"+ id: {new_id}")
+        elif not ulid_re.match(nid):
+            changes.setdefault(rel, []).append(f"! id `{nid}` is not a ULID: replace it by hand (links may use it)")
+
+    # 2. duplicate ids among current notes: the oldest keeps it
+    by_id: dict[str, list[str]] = {}
+    for rel, n in notes.items():
+        nid = str(n["fm"].get("id") or "").strip()
+        if nid and not n["superseded"]:
+            by_id.setdefault(nid, []).append(rel)
+    for nid, rels in by_id.items():
+        if len(rels) < 2:
+            continue
+        rels.sort(key=lambda r: (str(notes[r]["fm"].get("updated", "9999")), r))
+        users = [r for r, n in notes.items() if nid in [str(x).strip() for x in (n["fm"].get("links") or [])]]
+        for rel in rels[1:]:
+            new_id = _ulid()
+            new_raw[rel] = _FM_ID_RE.sub(f"id: {new_id}", new_raw.get(rel, notes[rel]["raw"]), count=1)
+            changes.setdefault(rel, []).append(f"~ id {nid} -> {new_id} (duplicate of {rels[0]})")
+            for u in users:
+                changes.setdefault(u, []).append(f"? links to {nid}: still {rels[0]}; point it to {new_id} if it meant {rel}")
+
+    # 3. dossier origin -> basis
+    for rel, n in notes.items():
+        if not isinstance(n["fm"].get("dossier"), dict):
+            continue
+        raw2, cnt = _dossier_basis(new_raw.get(rel, n["raw"]))
+        if cnt:
+            new_raw[rel] = raw2
+            changes.setdefault(rel, []).append("~ dossier origin -> basis")
+
+    for rel in sorted(changes):
+        print(rel)
+        for c in changes[rel]:
+            print("  " + c)
+
+    if apply:
+        for rel, raw in new_raw.items():
+            n = notes[rel]
+            n["path"].write_text("---" + raw + "\n---" + n["body"], encoding="utf-8")
+
+    # 4. what needs a person
+    post = checker.audit(vault, target="2.0") if apply else pre
+    human = [e for e in post["errors"] if any(c in e for c in ("question does not end", "origin `", "as_of `", "not in the declared vocabulary"))]
+    print()
+    print(f"{'Applied' if apply else '[DRY RUN] Would apply'}: {sum(1 for r in new_raw)} note(s) rewritten.")
+    if human:
+        print(f"Needs a person ({len(human)}):")
+        for e in human:
+            print("  " + e)
+
+    # 5. declare 2.0 only when clean
+    if apply:
+        if not post["errors"] and meta is not None:
+            t = meta.read_text(encoding="utf-8")
+            t2 = re.sub(r'^mosaix:\s*.*$', 'mosaix: "2.0"', t, count=1, flags=re.M)
+            meta.write_text(t2, encoding="utf-8")
+            print(f'Meta note {meta.relative_to(vault)}: mosaix: "2.0"')
+        else:
+            print(f"Not declared 2.0: {len(post['errors'])} error(s) remain under 2.0 "
+                  f"(python audit_reference.py {vault} --target=2.0 --verbose).")
+    else:
+        print("Run again with --apply to write. The meta note is set to 2.0 only if the vault then checks clean.")
+    return 0
+
+
 def main(argv: list[str]) -> int:
     if len(argv) < 2 or argv[1] in ("-h", "--help"):
         print(__doc__)
         return 2
 
     vault = Path(argv[1]).resolve()
+    if "--to" in argv:
+        to = argv[argv.index("--to") + 1] if argv.index("--to") + 1 < len(argv) else ""
+        if not to.startswith("2"):
+            print("Error: --to supports 2.0 only", file=sys.stderr)
+            return 2
+        return migrate_to_2(vault, apply="--apply" in argv)
     dry_run   = "--dry-run"   in argv
     git_dates = "--git-dates" in argv
 

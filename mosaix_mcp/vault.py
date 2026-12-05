@@ -32,7 +32,7 @@ KEY_ALIASES: dict[str, str] = {
 # §6.1 dossier: le chiavi dentro la mappa `dossier` (e nel suo `criterion`), i valori di `origin`
 DOSSIER_ALIASES: dict[str, str] = {
     "tipo": "kind", "criterio": "criterion", "descrizione": "description", "filtri": "filters",
-    "origine": "origin", "cartelle": "folders", "tipi": "types", "entita": "entities", "documenti": "documents",
+    "origine": "basis", "origin": "basis", "base": "basis", "cartelle": "folders", "tipi": "types", "entita": "entities", "documenti": "documents",
 }
 DOSSIER_ORIGINS = {"document", "model", "owner"}
 DOSSIER_ORIGIN_ALIASES: dict[str, str] = {"documento": "document", "catalogo": "document", "modello": "model",
@@ -242,9 +242,9 @@ def _canon_dossier(d: dict) -> dict:
         if canon in out and canon != k:
             continue
         out[canon] = _canon_dossier(v) if isinstance(v, dict) else v
-    if isinstance(out.get("origin"), str):
-        o = out["origin"].lower()
-        out["origin"] = DOSSIER_ORIGIN_ALIASES.get(o, o)
+    if isinstance(out.get("basis"), str):   # 2.0: `basis` (1.x `origin`, still read)
+        o = out["basis"].lower()
+        out["basis"] = DOSSIER_ORIGIN_ALIASES.get(o, o)
     return out
 
 
@@ -449,10 +449,10 @@ def _check(
             if "members" in fm and set(_names(fm, "fragments")) != set(dossier_members(fm, lambda s: s in all_stems)):
                 warnings.append({"id": "W010",
                                  "message": f"{rel}: dossier fragments differ from members + added - excluded (stale dossier)"})
-            origin = str(dos.get("origin") or "").strip()
-            if origin and origin not in DOSSIER_ORIGINS:
+            basis = str(dos.get("basis") or "").strip()
+            if basis and basis not in DOSSIER_ORIGINS:
                 warnings.append({"id": "W011",
-                                 "message": f"{rel}: dossier origin `{origin}` not one of document, model, owner"})
+                                 "message": f"{rel}: dossier basis `{basis}` not one of document, model, owner"})
 
     # Phase 3: vault-level checks (only when not checking a single note)
     if not target_rel:
@@ -836,7 +836,8 @@ class VaultIndex:
             members = dossier_members(fm, lambda s: s in self._by_stem)
             out.append({
                 "path": n["rel"], "title": fm.get("title", n["stem"]), "kind": dos.get("kind", ""),
-                "origin": dos.get("origin", ""), "criterion": crit.get("description", ""),
+                "basis": dos.get("basis", ""), "origin": dos.get("basis", ""),  # `origin`: 1.x name, kept for clients
+                "criterion": crit.get("description", ""),
                 "notes": len(members), "stale": set(_names(fm, "fragments")) != set(members),
                 "updated": str(fm.get("updated", "")),
             })
@@ -864,7 +865,7 @@ class VaultIndex:
                           "summary": mfm.get("summary", ""), "status": mfm.get("status", "")})
         return {
             "path": n["rel"], "title": fm.get("title", n["stem"]), "summary": fm.get("summary", ""),
-            "kind": dos.get("kind", ""), "origin": dos.get("origin", ""), "criterion": dos.get("criterion", {}),
+            "kind": dos.get("kind", ""), "basis": dos.get("basis", ""), "origin": dos.get("basis", ""), "criterion": dos.get("criterion", {}),
             "added": _names(fm, "added"), "excluded": _names(fm, "excluded"),
             "external_links": _names(fm, "external_links"), "notes": notes,
             "stale": set(_names(fm, "fragments")) != set(members),

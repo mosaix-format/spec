@@ -1,5 +1,20 @@
 # Changelog — Mosaix Format
 
+## 2.0.0 — unreleased (draft, RFC 0001)
+
+MAJOR (GOVERNANCE §1). A vault that declares 1.x keeps its verdict: the checker validates against the declared version. Specification: `Mosaix-Format-v2.0.en.md` (normative) and `.it.md`; the 1.3 files stay.
+
+- **`id` required** (E018 missing, E019 invalid; W003/W004 in 1.x mode).
+- **`id` unique** among notes that are not superseded (E020). A superseded version (R7) may keep the id of the note that replaced it, as the reference MCP server writes it; an id reference resolves to the current version. The checker used to resolve it to whichever note it read last.
+- **`question`, `origin`, `as_of` validated when present** (E021, E022, E023). `updated` that is not a date is a warning (W014).
+- **A declared relation vocabulary is closed** (E024; W002 in 1.x mode). Declaring one stays optional; a mandatory vocabulary was considered and rejected.
+- **`dossier.origin` → `dossier.basis`**, Italian `base`. `origin`/`origine` inside the `dossier` map are still read, with a warning (W012). W011 now names `basis`.
+- **Version-aware checker.** Reads `mosaix:` from the meta note: 1.x → 1.x rules, same verdict and exit code, the 2.0 findings listed as info I004 and counted in `would_fail_2_0`; 2.x or nothing → 2.0. `--target=1.3|2.0` overrides. GOVERNANCE §5 rewritten: one declaration per vault, the per-note `mosaix_version` is dropped.
+- **`mosaix_migrate.py --to 2.0 [--apply]`:** adds missing ids, re-ids duplicates (the oldest keeps the id) and lists the links to check, renames `origin` → `basis` in dossiers, lists what needs a person, and declares 2.0 only when the vault checks clean.
+- **`mosaix_init.py`** scaffolds vaults declaring 2.0. **MCP server 2.0.0:** reads `basis` (and `origin`); `list_dossiers` / `read_dossier` return `basis`, and `origin` too for 1.x clients. Its `check` tool still applies 1.x rules (follow-up).
+- **Conformance corpus:** `v2_clean`, `v2_broken`, `v1_declared_broken`; 51/51 pass.
+- Not yet: site, skills, PyPI library, example vaults declaring 2.0 (follow-up before release).
+
 ## 1.3.1 — 2026-12-05
 
 Patch release (GOVERNANCE §1): the text now says what the reference checker already does. No rule changes; no vault changes conformance.

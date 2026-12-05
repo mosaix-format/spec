@@ -107,7 +107,7 @@ def _meta_note() -> str:
     assert 120 <= len(summary) <= 240, f"summary length {len(summary)}"
     fm = (
         f"id: {_ulid()}\n"
-        f"mosaix: \"1.0\"\n"
+        f"mosaix: \"2.0\"\n"
         f"title: Conventions\n"
         f"updated: {_today()}\n"
         f"tags: [moc, synthesis, document, open-questions]\n"
