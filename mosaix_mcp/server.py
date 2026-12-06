@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 PROTOCOL_VERSION = "2024-11-05"
-SERVER_INFO = {"name": "mosaix-mcp", "version": "2.0.0"}
+SERVER_INFO = {"name": "mosaix-mcp", "version": "2.1.0"}
 
 # Instructions sent to the AI on initialize — teaches the Mosaix Format rules
 # so the AI can write conformant notes without reading the spec externally.
