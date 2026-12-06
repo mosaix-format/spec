@@ -37,7 +37,7 @@ Mosaix Format is a specification, not software: it defines what a note carries a
 ---
 title: Mosaix Format — Specification v2.0
 version: 2.0.0
-status: draft
+status: published
 updated: 2026-12-05
 license: CC BY-SA 4.0
 author: Andrea Fiorino
@@ -414,7 +414,7 @@ The format was extracted from three vaults in production use (code documentation
 
 # Changelog — Mosaix Format
 
-## 2.0.0 — unreleased (draft, RFC 0001)
+## 2.0.0 — 2026-12-06
 
 MAJOR (GOVERNANCE §1). A vault that declares 1.x keeps its verdict: the checker validates against the declared version. Specification: `Mosaix-Format-v2.0.en.md` (normative) and `.it.md`; the 1.3 files stay.
 

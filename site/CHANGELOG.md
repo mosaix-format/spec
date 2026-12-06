@@ -1,6 +1,6 @@
 # Changelog — Mosaix Format
 
-## 2.0.0 — unreleased (draft, RFC 0001)
+## 2.0.0 — 2026-12-06
 
 MAJOR (GOVERNANCE §1). A vault that declares 1.x keeps its verdict: the checker validates against the declared version. Specification: `Mosaix-Format-v2.0.en.md` (normative) and `.it.md`; the 1.3 files stay.
 
