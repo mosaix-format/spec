@@ -1,5 +1,9 @@
 # Changelog — Mosaix Format
 
+## Unreleased
+
+- **Citation metadata for a DOI:** `zenodo.json` renamed `.zenodo.json` (the name Zenodo's GitHub integration reads) and brought to 2.1.0; `CITATION.cff` at 2.1.0; README Citing points to the DOI instructions. `ZENODO-UPLOAD-INSTRUCTIONS.md` rewritten for the GitHub integration: once the repository is enabled on Zenodo, every release gets a DOI.
+
 ## mosaix-format 2.1.1 — 2026-12-06 (packaging, license and docs, no format change)
 
 The specification stays at 2.1.0; nothing the checker or the query engine reports changes.

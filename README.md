@@ -321,3 +321,5 @@ Use GitHub's **Cite this repository** button ([`CITATION.cff`](CITATION.cff)), o
 > Fiorino, A. (2026). *Mosaix Format — Specification v2.1.0*. https://mosaixformat.org — source: `mosaix-format/spec@v2.1.0`
 
 Cite the tag, not the branch: tags are immutable.
+
+Each GitHub release is archived on Zenodo with its own DOI once the repository is enabled there; the metadata is in [`.zenodo.json`](.zenodo.json) ([`ZENODO-UPLOAD-INSTRUCTIONS.md`](ZENODO-UPLOAD-INSTRUCTIONS.md)).

@@ -1,0 +1,47 @@
+{
+  "upload_type": "software",
+  "access_right": "open",
+  "title": "Mosaix Format Specification v2.1.0",
+  "version": "2.1.0",
+  "publication_date": "2026-12-06",
+  "description": "Mosaix Format is a file-level format for knowledge vaults made of atomic, self-describing Markdown notes with YAML frontmatter and wikilinks, retrievable one at a time by machines and readable as composed documents by people. Version 2.1.0 makes the vault queryable as a database without leaving the files: §4.1 fixes the data model (notes, tags, entities, relations, links) and the semantics of JSON filters, so every tool returns the same notes for the same query; a dossier's criterion is such a query; note-to-note relations may be written {target, type}. It builds on 2.0.0, which made the ULID `id` required and unique, validates question, origin and as_of, closes a declared relation vocabulary and renames dossier.origin to basis. The archive contains the normative English text and the Italian translation, the machine-readable spec.yaml, the stdlib-only reference checker with its conformance corpus, the query corpus, the reference MCP server and the mosaix-format Python library.",
+  "creators": [
+    {
+      "name": "Fiorino, Andrea",
+      "affiliation": "Independent"
+    }
+  ],
+  "license": "cc-by-sa-4.0",
+  "keywords": [
+    "knowledge management",
+    "structured notes",
+    "MCP",
+    "Model Context Protocol",
+    "AI retrieval",
+    "Obsidian",
+    "knowledge vault",
+    "semantic enrichment",
+    "open specification",
+    "queryable vault",
+    "Markdown",
+    "YAML frontmatter"
+  ],
+  "language": "eng",
+  "related_identifiers": [
+    {
+      "relation": "isSupplementTo",
+      "identifier": "https://mosaixformat.org",
+      "resource_type": "publication"
+    },
+    {
+      "relation": "isSupplementTo",
+      "identifier": "https://pypi.org/project/mosaix-format/",
+      "resource_type": "software"
+    },
+    {
+      "relation": "isSupplementTo",
+      "identifier": "https://github.com/mosaix-format/spec",
+      "resource_type": "software"
+    }
+  ]
+}

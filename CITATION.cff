@@ -1,9 +1,9 @@
 cff-version: 1.2.0
 message: "If you use this specification, please cite it as below."
-type: dataset
+type: software
 title: "Mosaix Format — Specification"
-version: 1.3.1
-date-released: 2026-12-05
+version: 2.1.0
+date-released: 2026-12-06
 authors:
   - family-names: Fiorino
     given-names: Andrea
@@ -16,3 +16,4 @@ keywords:
   - frontmatter
   - knowledge-management
   - specification
+  - queryable vault

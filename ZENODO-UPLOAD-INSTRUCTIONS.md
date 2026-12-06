@@ -1,91 +1,33 @@
-# Zenodo Upload — Mosaix Format v1.2.0
+# DOI Zenodo per Mosaix Format
 
-## 1. Creare lo ZIP dal tag
+Zenodo assegna un DOI a ogni release GitHub del repository, in automatico, dopo che il repository è stato abilitato una volta. I metadati vengono da [`.zenodo.json`](.zenodo.json) nella radice (Zenodo lo preferisce a `CITATION.cff`, che resta per il pulsante "Cite this repository" di GitHub). Riferimento: [help.zenodo.org, Zenodo JSON file](https://help.zenodo.org/docs/github/describe-software/zenodo-json).
 
-```bash
-git archive --format=zip --prefix=mosaix-format-spec-v1.2.0/ v1.2.0 -o mosaix-format-spec-v1.2.0.zip
-```
+## 1. Abilitare il repository (una volta, con l'account del maintainer)
 
-Verifica il contenuto:
+1. Accedi a <https://zenodo.org> con **Log in with GitHub**.
+2. La prima volta GitHub chiede di autorizzare l'app Zenodo: accanto all'organizzazione **mosaix-format** premi **Grant** (o **Request** se non ne sei owner). Senza questo il repository non compare nella lista. Si può fare anche dopo da GitHub, Settings, Applications, Authorized OAuth Apps, Zenodo.
+3. Vai su <https://zenodo.org/account/settings/github/>, premi **Sync now** e attiva l'interruttore su **mosaix-format/spec**.
 
-```bash
-unzip -l mosaix-format-spec-v1.2.0.zip | head -20
-```
+Zenodo archivia solo le release pubblicate **dopo** l'attivazione: le release v1.3.1, v2.0.0 e v2.1.0 già esistenti non ricevono un DOI.
 
-## 2. Creare il deposito su Zenodo
+## 2. Creare la release da archiviare
 
-1. Vai su https://zenodo.org/deposit/new
-2. Fai login (o crea un account se necessario)
-3. Carica il file `mosaix-format-spec-v1.2.0.zip` nella sezione **Files**
+Dopo il merge della PR che aggiunge `.zenodo.json`, crea una release su `main`. Il tag `v2.1.0` esiste già e punta al rilascio della libreria, prima del testo finale della spec; per la release archiviata usa il tag **`spec-v2.1.0`**. La versione registrata su Zenodo è quella di `.zenodo.json` (`2.1.0`).
 
-## 3. Compilare i metadati
+La release fa partire anche `publish-pypi.yml`: con `skip-existing: true` non pubblica nulla se la versione su PyPI esiste già.
 
-Copia i valori da `zenodo.json` nei campi del form:
+## 3. Dopo la pubblicazione
 
-| Campo Zenodo | Valore |
-|---|---|
-| **Upload type** | Software |
-| **Title** | Mosaix Format Specification v1.2.0 |
-| **Publication date** | 2026-09-09 |
-| **Authors** | Fiorino, Andrea — Affiliation: Independent |
-| **Description** | Mosaix Format v1.2.0 introduces three optional CORE keys: question (the single question a note answers, enforcing atomicity rule R1), origin (who wrote the note: human, distilled, or observed), and as_of (when the described fact was true, distinct from the last-edit date). The reference auditor now uses graduated exit codes (0 = clean, 1 = errors, 2 = warnings only), supports extensible entity types via the meta note's entity_registry, resolves Obsidian-aware paths, and handles ULID id-first link resolution. The format is also available as a Python library on PyPI (pip install mosaix) with CLI commands for checking, scaffolding, and migrating vaults — stdlib-only, zero external dependencies. |
-| **Version** | 1.2.0 |
-| **Language** | English |
-| **License** | Creative Commons Attribution Share Alike 4.0 International |
-| **Keywords** | knowledge management, structured notes, MCP, Model Context Protocol, AI retrieval, Obsidian, knowledge vault, semantic enrichment, open specification |
+Zenodo crea due DOI: uno per questa versione e un **concept DOI** che punta sempre all'ultima. Nei testi conviene citare il concept DOI.
 
-### Related identifiers
+- `README.md`: badge `[![DOI](https://zenodo.org/badge/DOI/<DOI>.svg)](https://doi.org/<DOI>)` e il DOI nella sezione Citing.
+- `CITATION.cff`: `doi: <concept DOI>`.
+- `site/spec.html` e `site/index.html`: togliere "A DOI for each tagged release is planned" e mettere il DOI.
+- `CHANGELOG.md`: il DOI della versione sotto la sua sezione.
 
-Aggiungi due related identifiers:
-
-1. **Identifier:** `https://mosaixformat.org` — **Relation:** is supplement to
-2. **Identifier:** `https://pypi.org/project/mosaix/` — **Relation:** is supplement to — **Resource type:** Software
-
-## 4. Pubblicare e ottenere il DOI
-
-1. Clicca **Preview** per verificare che tutto sia corretto
-2. Clicca **Publish** — Zenodo assegna un DOI del tipo `10.5281/zenodo.XXXXXXX`
-3. Copia il DOI e il badge Markdown dalla pagina del record
-
-## 5. Inserire il DOI nel repository
-
-### README.md
-
-Aggiungi il badge DOI nella riga dei badge (dopo il badge version):
-
-```markdown
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.XXXXXXX.svg)](https://doi.org/10.5281/zenodo.XXXXXXX)
-```
-
-### CHANGELOG.md
-
-Aggiungi il DOI alla sezione `## 1.2.0`:
-
-```markdown
-## 1.2.0 — 2026-09-09
-
-DOI: [10.5281/zenodo.XXXXXXX](https://doi.org/10.5281/zenodo.XXXXXXX)
-```
-
-### Site (mosaixformat.org)
-
-Aggiungi il DOI nella pagina principale o nella sezione Citing:
-
-```markdown
-> Fiorino, A. (2026). *Mosaix Format — Specification v1.2.0*.
-> https://mosaixformat.org — DOI: [10.5281/zenodo.XXXXXXX](https://doi.org/10.5281/zenodo.XXXXXXX)
-```
-
-### CITATION.cff (opzionale)
-
-Se il repository ha un file `CITATION.cff`, aggiorna il campo `doi`:
-
-```yaml
-doi: 10.5281/zenodo.XXXXXXX
-```
+A ogni release successiva aggiorna `version`, `publication_date` e `description` in `.zenodo.json` prima di crearla.
 
 ## Note
 
-- Il DOI è permanente: una volta pubblicato, il record non può essere eliminato (solo una nuova versione può essere aggiunta).
-- Per le release future, Zenodo può essere collegato al repository GitHub per generare automaticamente un DOI a ogni tag. Vai su https://zenodo.org/account/settings/github/ per abilitare l'integrazione.
-- Lo ZIP generato da `git archive` non include la directory `.git`, quindi è pulito e pronto per l'archiviazione.
+- Un record Zenodo pubblicato non si cancella: si possono solo aggiungere versioni.
+- In alternativa all'integrazione si può caricare a mano uno ZIP (`git archive --format=zip --prefix=mosaix-format-spec-v2.1.0/ <tag> -o mosaix-format-spec-v2.1.0.zip`) su <https://zenodo.org/uploads/new> copiando i campi da `.zenodo.json`; in quel caso le release future non sono automatiche.
