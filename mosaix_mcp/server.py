@@ -220,6 +220,9 @@ TOOLS = [
                 "unexclude": {"type": "array", "items": {"type": "string"},
                               "description": "Only on a person's explicit request: undo exclusions"},
                 "remove_added": {"type": "array", "items": {"type": "string"}, "description": "Undo manual additions"},
+                "recompute": {"type": "boolean", "default": False,
+                              "description": "Set members to the notes matching criterion.filters now (RFC 0002). "
+                                             "Never touches added or excluded."},
                 "criterion": {"type": "string", "description": "Optional: new criterion description"},
                 "basis": {"type": "string", "enum": ["document", "model", "owner"]},
                 "supersede": {"type": "boolean", "description": "Keep the previous version (default true)"},
@@ -245,6 +248,78 @@ TOOLS = [
         },
     },
     {
+        "name": "query",
+        "description": (
+            "Query the vault as a database (RFC 0002): every condition must hold, list values are "
+            "alternatives. Returns rows (path, title, requested fields), never bodies: read the notes "
+            "you need with read_note or compose. Superseded notes are left out unless include_superseded. "
+            "Use this for exact questions (which notes, how many, about whom, since when); use search "
+            "for ranked free-text retrieval."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "filter": {
+                    "type": "object",
+                    "description": (
+                        "JSON filter. Keys: types, tags, folders, entities, entity_types, documents, paths, "
+                        "links_to, linked_from (lists); relations (list of {from?, type?, to?}); "
+                        "where ({column: value} or {column: {op: value}}, ops = != < <= > >= in exists contains; "
+                        "columns: id, title, type, status, updated, as_of, origin, question, summary, keywords, "
+                        "tags, rev_ok, is_dossier, folder or any frontmatter/domain key); text (all words must "
+                        "appear); stale (rev no longer matches body); include_superseded."
+                    ),
+                },
+                "q": {"type": "string",
+                      "description": "Alternative to filter, one-line syntax: "
+                                     "'type:decision entity:\"Northline Foods\" status:sourced as_of>=2026-01-01 valve'"},
+                "fields": {"type": "array", "items": {"type": "string"},
+                           "description": "Extra columns per row, e.g. [\"summary\", \"as_of\", \"entities\"]"},
+                "order_by": {"type": "string", "description": "Column, '-column' for descending"},
+                "limit": {"type": "integer", "default": 50},
+            },
+        },
+    },
+    {
+        "name": "triples",
+        "description": "Typed relations across the vault as (from, type, to, note) rows. Any of from/type/to filters.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "from": {"type": "string"}, "type": {"type": "string"}, "to": {"type": "string"},
+                "include_superseded": {"type": "boolean", "default": False},
+            },
+        },
+    },
+    {
+        "name": "neighbours",
+        "description": (
+            "What is reachable from a note or an entity within depth hops (1-3): entities and notes, each with "
+            "the shortest path that reached it. Edges: relations (typed), mentions (a note names an entity), "
+            "links (a note links a note). 'Everything within two hops of X', 'what depends on Y'."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "start": {"type": "string", "description": "Note (path, name or id) or entity name; a note wins if both exist"},
+                "depth": {"type": "integer", "default": 1, "minimum": 1, "maximum": 3},
+                "via": {"type": "array", "items": {"type": "string", "enum": ["relations", "mentions", "links"]}},
+                "types": {"type": "array", "items": {"type": "string"}, "description": "Relation types to follow"},
+                "limit": {"type": "integer", "default": 100},
+            },
+            "required": ["start"],
+        },
+    },
+    {
+        "name": "entities",
+        "description": "Entities named in the vault (same name = same entity), with their types and the notes naming them.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"type": {"type": "string", "description": "Only entities of this type"},
+                           "limit": {"type": "integer", "default": 100}},
+        },
+    },
+    {
         "name": "list_notes",
         "description": "List vault notes with optional tag and/or type filter, sorted by updated descending.",
         "inputSchema": {
@@ -261,6 +336,24 @@ TOOLS = [
 ]
 
 
+SQL_TOOL = {
+    "name": "sql",
+    "description": (
+        "Read-only SQL on the vault index (SQLite; enabled with --allow-sql). Tables: notes(path, id, title, "
+        "type, status, updated, as_of, origin, question, summary, rev, rev_ok, superseded, is_meta, is_dossier, "
+        "folder, frontmatter), tags(note, tag), keywords(note, keyword), fields(note, key, value), "
+        "entities(note, name, name_key, type), relations(note, \"from\", type, \"to\", from_type, to_type, "
+        "to_note, note_level), links(src, dst), notes_fts(path, title, summary, keywords, body). "
+        "Prefer the query tool: this layout is an implementation detail, not part of the format."
+    ),
+    "inputSchema": {
+        "type": "object",
+        "properties": {"statement": {"type": "string"}, "limit": {"type": "integer", "default": 200}},
+        "required": ["statement"],
+    },
+}
+
+
 class _ToolError(Exception):
     """Errors returned to the client as isError:true tool results."""
 
@@ -268,8 +361,12 @@ class _ToolError(Exception):
 class _ServerState:
     """Mutable server state holding the current vault index."""
 
-    def __init__(self, vault_path: Path | None, writable: bool) -> None:
+    def __init__(self, vault_path: Path | None, writable: bool, use_index: bool = False,
+                 allow_sql: bool = False) -> None:
         self.writable = writable
+        self.use_index = use_index or allow_sql
+        self.allow_sql = allow_sql
+        self.qvault = None   # the query engine's Vault, kept while the vault stays the same
         self.index = None
         self.vault_path: Path | None = None
         if vault_path is not None:
@@ -283,6 +380,9 @@ class _ServerState:
         print(f"mosaix-mcp: indexing {vault_path} …", file=sys.stderr)
         self.index = VaultIndex(vault_path)
         self.vault_path = vault_path
+        if self.qvault is not None:
+            self.qvault.close()
+        self.qvault = None
         count = len(self.index)
         mode = "writable" if self.writable else "read-only"
         print(f"mosaix-mcp: ready — {count} notes indexed ({mode})", file=sys.stderr)
@@ -312,10 +412,11 @@ def _configure_stdio() -> None:
             pass  # stream already detached or not reconfigurable
 
 
-def run(vault_path: Path | None = None, writable: bool = False, verbose: bool = False) -> None:
+def run(vault_path: Path | None = None, writable: bool = False, verbose: bool = False,
+        use_index: bool = False, allow_sql: bool = False) -> None:
     """Optionally index a vault, then serve MCP requests on stdin/stdout until EOF."""
     _configure_stdio()
-    state = _ServerState(vault_path, writable)
+    state = _ServerState(vault_path, writable, use_index=use_index, allow_sql=allow_sql)
 
     if vault_path is None:
         print("mosaix-mcp: started without vault — use switch_vault to load one", file=sys.stderr)
@@ -370,12 +471,62 @@ def _dispatch(method: str, params: dict, state: _ServerState) -> Any:
     if method == "ping":
         return {}
     if method == "tools/list":
-        return {"tools": TOOLS}
+        tools = TOOLS + ([SQL_TOOL] if state.allow_sql else [])
+        return {"tools": tools}
     if method == "tools/call":
         name = params.get("name", "")
         args = params.get("arguments") or {}
         return _call_tool(name, args, state)
     raise Exception(f"Method not found: {method}")
+
+
+def _query_engine():
+    """The query engine lives once, in the `mosaix-format` library (RFC 0002 §7). Installed
+    package first; from a clone of the repository, the sibling `mosaix-py/src`."""
+    try:
+        from mosaix import query as engine
+        return engine
+    except ImportError:
+        src = Path(__file__).resolve().parent.parent / "mosaix-py" / "src"
+        if (src / "mosaix" / "query").is_dir():
+            sys.path.insert(0, str(src))
+            from mosaix import query as engine
+            return engine
+    raise _ToolError("The query tools need the mosaix-format library: pip install 'mosaix-format>=2.1'")
+
+
+def _query_tool(name: str, args: dict, state: _ServerState) -> Any:
+    engine = _query_engine()
+    try:
+        if state.qvault is None or state.qvault.root != state.vault_path:
+            state.qvault = engine.Vault(state.vault_path, index=state.use_index)
+        else:
+            state.qvault.refresh()   # always the current files (with --index: only what changed)
+        vault = state.qvault
+        if name == "sql":
+            rows = vault.sql(args["statement"])
+            limit = int(args.get("limit", 200))
+            return {"total": len(rows), "returned": min(len(rows), limit), "rows": rows[:limit]}
+        if name == "triples":
+            return vault.triples(from_=args.get("from"), type=args.get("type"), to=args.get("to"),
+                                 include_superseded=bool(args.get("include_superseded", False)))
+        if name == "neighbours":
+            return vault.neighbours(args["start"], depth=int(args.get("depth", 1)), via=args.get("via"),
+                                    types=args.get("types"), limit=int(args.get("limit", 100)))
+        if name == "entities":
+            return vault.entities(type=args.get("type"))[: int(args.get("limit", 100))]
+        query = args.get("filter")
+        if query is None and args.get("q"):
+            query = engine.parse(args["q"])
+        limit = int(args.get("limit", 50))
+        total = vault.count(query or {})
+        fields = [f for f in (args.get("fields") or []) if f != "body"]   # rows, never bodies
+        rows = vault.query(query or {}, fields=fields, order_by=args.get("order_by"), limit=limit)
+        return {"total": total, "returned": len(rows), "rows": rows}
+    except engine.QueryError as exc:
+        raise _ToolError(f"VALIDATION_ERROR: {exc}") from exc
+    except __import__("sqlite3").Error as exc:
+        raise _ToolError(f"VALIDATION_ERROR: SQL: {exc}") from exc
 
 
 def _call_tool(name: str, args: dict, state: _ServerState) -> dict:
@@ -436,10 +587,15 @@ def _call_tool(name: str, args: dict, state: _ServerState) -> dict:
                 args["path"], add=args.get("add"), exclude=args.get("exclude"), members=args.get("members"),
                 unexclude=args.get("unexclude"), remove_added=args.get("remove_added"),
                 criterion=args.get("criterion"), basis=args.get("basis"),
-                supersede=bool(args.get("supersede", True)))
+                supersede=bool(args.get("supersede", True)), recompute=bool(args.get("recompute", False)))
         elif name == "check":
             index = state.require_index()
             result = index.check(args.get("path"), target=args.get("target"))
+        elif name == "sql" and not state.allow_sql:
+            raise _ToolError("PERMISSION_DENIED: sql is disabled. Restart with --allow-sql.")
+        elif name in ("query", "triples", "entities", "neighbours", "sql"):
+            state.require_index()
+            result = _query_tool(name, args, state)
         elif name == "list_notes":
             index = state.require_index()
             result = index.list_notes(tag=args.get("tag"), note_type=args.get("type"),

@@ -1,4 +1,14 @@
-"""CLI: mosaix check <vault> [--json] [--check-rev] [--verbose] [--target=1.3|2.0]"""
+"""CLI.
+
+    mosaix check <vault> [--json] [--check-rev] [--verbose] [--target=1.3|2.0]
+    mosaix query <vault> [QUERY] [--filter JSON] [--fields a,b] [--order-by [-]col] [--limit N] [--json|--count]
+    mosaix triples <vault> [--from X] [--type T] [--to Y] [--json]
+    mosaix entities <vault> [--type T] [--json]
+    mosaix neighbours <vault> START [--depth 1-3] [--via relations,mentions,links] [--type T …] [--json]
+    mosaix index <vault> [--rebuild]
+    mosaix sql <vault> "SELECT …" [--json]
+    mosaix search <vault> TEXT [--in QUERY] [--limit N] [--json]
+"""
 from __future__ import annotations
 
 import argparse
@@ -28,10 +38,60 @@ def main() -> None:
     check.add_argument("--target", default=None, metavar="VERSION",
                        help="Check against this version instead of the one the vault declares (1.3 or 2.0)")
 
+    q = sub.add_parser("query", help="Query a vault (RFC 0002): one-line syntax or --filter JSON")
+    q.add_argument("vault", type=Path)
+    q.add_argument("query", nargs="?", default="", help='e.g. \'type:decision entity:"Northline Foods" as_of>=2026-01-01\'')
+    q.add_argument("--filter", default=None, metavar="JSON", help="the query as a JSON filter (or @file.json)")
+    q.add_argument("--fields", default="", help="comma-separated columns to show besides path and title")
+    q.add_argument("--order-by", default=None, metavar="[-]COLUMN")
+    q.add_argument("--limit", type=int, default=None)
+    q.add_argument("--json", action="store_true", help="Output JSON")
+    q.add_argument("--count", action="store_true", help="Print only the number of matching notes")
+    q.add_argument("--explain", action="store_true", help="Print the JSON filter the query compiles to")
+
+    t = sub.add_parser("triples", help="List relations (from, type, to) across the vault")
+    t.add_argument("vault", type=Path)
+    t.add_argument("--from", dest="from_", default=None)
+    t.add_argument("--type", default=None)
+    t.add_argument("--to", default=None)
+    t.add_argument("--json", action="store_true")
+
+    en = sub.add_parser("entities", help="List the entities named in the vault and the notes naming them")
+    en.add_argument("vault", type=Path)
+    en.add_argument("--type", default=None)
+    en.add_argument("--json", action="store_true")
+
+    nb = sub.add_parser("neighbours", help="Notes and entities reachable from a note or an entity")
+    nb.add_argument("vault", type=Path)
+    nb.add_argument("start", help="a note (path, name or id) or an entity name; a note wins if both exist")
+    nb.add_argument("--depth", type=int, default=1)
+    nb.add_argument("--via", default="", help="comma-separated: relations, mentions, links (default all)")
+    nb.add_argument("--type", action="append", default=None, help="relation type to follow (repeatable)")
+    nb.add_argument("--json", action="store_true")
+
+    ix = sub.add_parser("index", help="Build or refresh the query index (.mosaix/index.sqlite)")
+    ix.add_argument("vault", type=Path)
+    ix.add_argument("--rebuild", action="store_true", help="Drop the cache and read every file again")
+
+    sq = sub.add_parser("sql", help="Read-only SQL on the index (refreshed first)")
+    sq.add_argument("vault", type=Path)
+    sq.add_argument("statement")
+    sq.add_argument("--json", action="store_true")
+
+    se = sub.add_parser("search", help="Ranked full-text search on the index (BM25)")
+    se.add_argument("vault", type=Path)
+    se.add_argument("text")
+    se.add_argument("--in", dest="within", default=None, metavar="QUERY", help="only notes matching this query")
+    se.add_argument("--limit", type=int, default=20)
+    se.add_argument("--fields", default="")
+    se.add_argument("--json", action="store_true")
+
     args = parser.parse_args()
     if args.command is None:
         parser.print_help()
         sys.exit(0)
+    if args.command in ("query", "triples", "entities", "neighbours", "index", "sql", "search"):
+        sys.exit(_query_commands(args))
 
     # command == "check"
     vault = args.vault.resolve()
@@ -70,6 +130,97 @@ def main() -> None:
     if report.warnings:
         sys.exit(2)
     sys.exit(0)
+
+
+def _cell(v) -> str:
+    if isinstance(v, list):
+        return ", ".join(_cell(x) if not isinstance(x, dict) else " ".join(str(y) for y in x.values()) for x in v)
+    return "" if v is None else str(v)
+
+
+def _table(rows: list[dict]) -> str:
+    if not rows:
+        return "(no results)"
+    cols = list(rows[0])
+    cells = [[_cell(r.get(c)) for c in cols] for r in rows]
+    width = [min(60, max(len(c), *(len(row[i]) for row in cells))) for i, c in enumerate(cols)]
+    fmt = lambda vals: "  ".join(v[:w].ljust(w) for v, w in zip(vals, width)).rstrip()
+    return "\n".join([fmt(cols), fmt(["-" * w for w in width])] + [fmt(r) for r in cells])
+
+
+def _query_commands(args) -> int:
+    from .query import QueryError, Vault, canonical, parse
+    import sqlite3
+    try:
+        if args.command in ("index", "sql", "search"):
+            vault = Vault(args.vault, index=True)
+            if args.command == "index":
+                if args.rebuild:
+                    vault.refresh(rebuild=True)
+                st = vault.index.stats
+                print(f"{vault.index.path}: {len(vault)} notes "
+                      f"({st['read']} read, {st['unchanged']} unchanged, {st['removed']} removed)"
+                      + ("" if vault.index.fts else "; full-text search unavailable (no FTS5)"))
+                return 0
+            if args.command == "sql":
+                rows = vault.sql(args.statement)
+            else:
+                fields = [f.strip() for f in args.fields.split(",") if f.strip()]
+                rows = vault.search(args.text, parse(args.within) if args.within else None,
+                                    limit=args.limit, fields=fields)
+            if args.json:
+                print(_json.dumps(rows, ensure_ascii=False, indent=2, default=str))
+            else:
+                print(_table(rows))
+            return 0
+        vault = Vault(args.vault)
+        if args.command == "neighbours":
+            via = [x.strip() for x in args.via.split(",") if x.strip()] or None
+            res = vault.neighbours(args.start, depth=args.depth, via=via, types=args.type)
+            if args.json:
+                print(_json.dumps(res, ensure_ascii=False, indent=2))
+            else:
+                print(f"from {res['start']['kind']} {res['start']['name']!r}: {res['total']} reachable")
+                rows = [{"depth": r["depth"], "kind": r["kind"], "name": r["name"],
+                         "via": " → ".join(f"{st['edge']}{'' if st['dir'] == 'out' else ' (in)'}" for st in r["path"])}
+                        for r in res["results"]]
+                print(_table(rows))
+            return 0
+        if args.command == "triples":
+            rows = vault.triples(from_=args.from_, type=args.type, to=args.to)
+            rows = [{k: r[k] for k in ("from", "type", "to", "note")} for r in rows] if not args.json else rows
+        elif args.command == "entities":
+            rows = vault.entities(type=args.type)
+            if not args.json:
+                rows = [{"name": r["name"], "types": r["types"], "notes": len(r["notes"])} for r in rows]
+        else:
+            if args.filter:
+                raw = args.filter
+                if raw.startswith("@"):
+                    raw = Path(raw[1:]).read_text(encoding="utf-8")
+                query = _json.loads(raw)
+                if args.query:
+                    query = {**parse(args.query), **query}
+            else:
+                query = parse(args.query)
+            if args.explain:
+                print(_json.dumps(canonical(query), ensure_ascii=False, indent=2))
+                return 0
+            if args.count:
+                print(vault.count(query))
+                return 0
+            fields = [f.strip() for f in args.fields.split(",") if f.strip()]
+            rows = vault.query(query, fields=fields, order_by=args.order_by, limit=args.limit)
+    except (QueryError, ValueError, FileNotFoundError, KeyError, sqlite3.Error, RuntimeError) as exc:
+        print(f"mosaix {args.command}: {exc}", file=sys.stderr)
+        return 2
+    if args.json:
+        print(_json.dumps(rows, ensure_ascii=False, indent=2, default=str))
+    else:
+        print(_table(rows))
+        if args.command == "query":
+            print(f"\n{len(rows)} note(s)")
+    return 0
 
 
 if __name__ == "__main__":

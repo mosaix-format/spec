@@ -6,12 +6,13 @@
 
 Every note is a tile that stands on its own. The picture exists only in the whole.
 
-- Specification (normative, English): [`Mosaix-Format-v2.0.en.md`](Mosaix-Format-v2.0.en.md) ([RFC 0001](rfcs/0001-mosaix-2.0.md)) — previous: [`Mosaix-Format-v1.3.en.md`](Mosaix-Format-v1.3.en.md)
-- Specifica (italiano): [`Mosaix-Format-v2.0.it.md`](Mosaix-Format-v2.0.it.md) — precedente: [`Mosaix-Format-v1.3.it.md`](Mosaix-Format-v1.3.it.md)
+- Specification (normative, English): [`Mosaix-Format-v2.0.en.md`](Mosaix-Format-v2.0.en.md) ([RFC 0001](rfcs/0001-mosaix-2.0.md)) — previous: [`Mosaix-Format-v1.3.en.md`](Mosaix-Format-v1.3.en.md) — draft 2.1, the queryable vault: [`Mosaix-Format-v2.1.en.md`](Mosaix-Format-v2.1.en.md) ([RFC 0002](rfcs/0002-queryable-vault.md))
+- Specifica (italiano): [`Mosaix-Format-v2.0.it.md`](Mosaix-Format-v2.0.it.md) — precedente: [`Mosaix-Format-v1.3.it.md`](Mosaix-Format-v1.3.it.md) — bozza 2.1 (vault interrogabile): [`Mosaix-Format-v2.1.it.md`](Mosaix-Format-v2.1.it.md)
 - Machine-readable spec: [`spec.yaml`](spec.yaml) — every CORE key, rule, conformance check and alias in one parseable file
 - Reference conformance checker: [`audit_reference.py`](audit_reference.py) — Python 3.10+, standard library only, read-only, offline
 - Conformance test corpus: [`tests/conformance/`](tests/conformance/) — 51 test cases with expected results and a runner
-- Reference MCP server: [`mosaix_mcp/`](mosaix_mcp/) — stdlib-only, JSON-RPC 2.0 over stdio, 6 core tools + 8 extensions
+- Query corpus: [`tests/query/`](tests/query/) — what a query must return (§4.1 of the 2.1 draft)
+- Reference MCP server: [`mosaix_mcp/`](mosaix_mcp/) — stdlib-only, JSON-RPC 2.0 over stdio, 6 core tools + extensions, including `query`, `triples`, `neighbours`, `entities`
 - Vault scaffolding: [`mosaix_init.py`](mosaix_init.py) — create a new vault with the standard structure
 - Vault migration: [`mosaix_migrate.py`](mosaix_migrate.py) — bring existing Markdown vaults toward Mosaix conformance
 - Example vault (the specification itself, as a conformant vault): [`example-vault/`](example-vault/)

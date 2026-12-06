@@ -947,15 +947,27 @@ class VaultIndex:
     def update_dossier(self, path: str, add: list[str] | None = None, exclude: list[str] | None = None,
                        members: list[str] | None = None, unexclude: list[str] | None = None,
                        remove_added: list[str] | None = None, criterion: str | None = None,
-                       basis: str | None = None, supersede: bool = True) -> dict:
+                       basis: str | None = None, supersede: bool = True,
+                       recompute: bool = False) -> dict:
         """Change a dossier (§6.1) and write it as a new version (R7: the previous one is kept as
         `*_superseded.md`, with the same id). `members` replaces the computed list; `add` / `exclude`
         are a person's choices. An exclusion is a decision: `unexclude` exists only for a person's
         explicit request, never for an automated step. `fragments` and `links` are recomputed as
         members + added - excluded, restricted to existing notes, and `members_rev` is refreshed.
-        The body is not touched."""
+        The body is not touched. `recompute=True` sets `members` to the notes that match the
+        criterion's `filters` now (RFC 0002 §6), with the query engine; `added` and `excluded`
+        are left as they are."""
         import datetime
         rel, n = self._resolve(path)
+        if recompute:
+            if members is not None:
+                raise ValueError("give either members or recompute, not both")
+            from .server import _query_engine
+            engine = _query_engine()
+            try:
+                members = engine.Vault(self.root).dossier_members(rel)["computed"]
+            except engine.QueryError as exc:
+                raise ValueError(str(exc)) from exc
         text = n["path"].read_text(encoding="utf-8")
         raw, body = parse_frontmatter(text)
         if not is_dossier(normalise(dict(raw or {}))):

@@ -25,6 +25,10 @@ python -m mosaix_mcp /path/to/vault --writable
 # Read-only (safe default, no --writable)
 python -m mosaix_mcp /path/to/vault
 
+# Query tools with the index cache (<vault>/.mosaix/index.sqlite), and the read-only sql tool
+python -m mosaix_mcp /path/to/vault --index
+python -m mosaix_mcp /path/to/vault --allow-sql
+
 # Verbose error output on stderr
 python -m mosaix_mcp /path/to/vault --verbose
 ```
@@ -47,6 +51,11 @@ python -m mosaix_mcp /path/to/vault --verbose
 | `update_dossier` | Change a dossier (add, exclude, new members, criterion, basis) and save it as a new version (R7) |
 | `check` | Run the §10 check with the reference checker, by the version the vault declares (or `target`) |
 | `list_notes` | List notes with optional `tag` / `type` filter, sorted by `updated` |
+| `query` | Query the vault as a database (RFC 0002): JSON `filter` or one-line `q`, returns rows, never bodies. Needs the `mosaix-format` library (found automatically in a clone) |
+| `triples` | Typed relations across the vault as `(from, type, to, note)` |
+| `entities` | Entities named in the vault and the notes naming them |
+| `neighbours` | Notes and entities within 1–3 hops of a note or an entity (relations, mentions, links) |
+| `sql` | Read-only SQL on the index; listed only with `--allow-sql` |
 
 ### `read_note`
 
