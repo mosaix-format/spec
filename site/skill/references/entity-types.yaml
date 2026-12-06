@@ -1,4 +1,4 @@
-# Mosaix Format v1.0 — built-in entity types (§3.1)
+# Mosaix Format v2.0 — built-in entity types (§3.1)
 # Use `entity_types` in the meta note to declare additional types.
 types:
   - type: person

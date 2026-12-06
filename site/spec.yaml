@@ -1,20 +1,20 @@
 # Mosaix Format — machine-readable specification
-# Version: 1.3.1  |  Updated: 2026-12-05
+# Version: 2.0.0  |  Updated: 2026-12-05
 #
 # Purpose: single source of truth for rules, keys, and constraints.
 # Future use: the checker (audit_reference.py) will load rules from here
 # instead of having them hardcoded; Claude skills will be validated against
 # this file. For now it is read-only reference data.
 #
-# Authoritative source: Mosaix-Format-v1.3.en.md
+# Authoritative source: Mosaix-Format-v2.0.en.md
 # License: CC BY-SA 4.0
 
 spec:
   name: Mosaix Format
-  version: "1.3.1"
-  status: published
+  version: "2.0.0"
+  status: draft
   updated: "2026-12-05"
-  authority: Mosaix-Format-v1.3.en.md
+  authority: Mosaix-Format-v2.0.en.md
 
 # ─────────────────────────────────────────────
 # §3.1  CORE frontmatter keys
@@ -33,13 +33,13 @@ core_keys:
 
   - key: id
     type: string             # ULID — 26 chars, Crockford Base32
-    required: soft           # warning in v1.0; error from v2.0
+    required: true           # 2.0 (E018/E019); warning (W003/W004) for vaults declaring 1.x
     constraints:
       pattern: "^[0-7][0-9A-HJKMNP-TV-Z]{25}$"
       length: 26
       first_char: "0–7"
       immutable: true        # generated once at creation, never changed
-      unique: true           # never reused; never derived from content or filename
+      unique: true           # E020 in 2.0; a superseded version may keep its successor's id
     resolution:
       note: >
         ULID-format entries in `links` are resolved id-first (by matching this
@@ -364,7 +364,7 @@ dossier:
     criterion:
       description: {type: string, required: true, description: "rule of membership in natural language"}
       filters: {type: map, required: false, keys: [folders, types, entities, documents]}
-    origin: {type: enum, values: [document, model, owner], required: false}
+    basis: {type: enum, values: [document, model, owner], required: false, formerly: origin, deprecated_alias: origin}
   list_keys:
     members: "notes that answer the criterion, as last computed"
     added: "notes a person added by hand"
@@ -373,10 +373,10 @@ dossier:
   derived: "fragments = links = members + added - excluded, restricted to existing notes"
   members_rev: "sha256 of the sorted resolved members, first 12 hex chars (optional)"
   aliases:
-    map: {tipo: kind, criterio: criterion, descrizione: description, filtri: filters, origine: origin,
+    map: {tipo: kind, criterio: criterion, descrizione: description, filtri: filters, origine: basis, origin: basis, base: basis,
           cartelle: folders, tipi: types, entita: entities, documenti: documents}
     top_level: {membri: members, aggiunte: added, esclusioni: excluded, link_esterni: external_links}
-    origin_values: {documento: document, catalogo: document, modello: model, proprietario: owner, titolare: owner}
+    basis_values: {documento: document, catalogo: document, modello: model, proprietario: owner, titolare: owner}
 
 # ─────────────────────────────────────────────
 # §3.2  Reliability axes
@@ -645,9 +645,68 @@ conformance:
       rule: "§6.1"
       description: A note listed in a dossier's `excluded` appears in its `fragments` or `links`.
 
+    # ── 2.0 ── In a vault declaring 1.x (1.x mode) E018/E019 are reported as W003/W004,
+    # E024 as W002, and E020–E023 as info I004; the 1.x verdict is unchanged.
+
+    - id: E018
+      slug: missing_id
+      message: "{rel}: missing `id` (required in 2.0; generate a ULID)"
+      severity: error
+      rule: "§3.1"
+      description: The note has no `id`. Was W003 in 1.x.
+      since: "2.0"
+
+    - id: E019
+      slug: invalid_id
+      message: "{rel}: invalid `id` `{value}` (not a ULID)"
+      severity: error
+      rule: "§3.1"
+      description: The `id` value does not match the ULID pattern. Was W004 in 1.x.
+      since: "2.0"
+
+    - id: E020
+      slug: duplicate_id
+      message: "{rel}: duplicate `id` {value}, also on {other}"
+      severity: error
+      rule: "§3.1"
+      description: >
+        Two notes that are not superseded carry the same `id`. A superseded version (R7)
+        may keep the id of the note that replaced it.
+      since: "2.0"
+
+    - id: E021
+      slug: question_no_mark
+      message: "{rel}: question does not end with `?`"
+      severity: error
+      rule: "§3.1"
+      since: "2.0"
+
+    - id: E022
+      slug: origin_unknown
+      message: "{rel}: origin `{value}` not one of human, distilled, observed"
+      severity: error
+      rule: "§3.1"
+      since: "2.0"
+
+    - id: E023
+      slug: as_of_not_date
+      message: "{rel}: as_of `{value}` is not a date YYYY-MM-DD"
+      severity: error
+      rule: "§3.1"
+      since: "2.0"
+
+    - id: E024
+      slug: relation_type_undeclared
+      message: "{rel}: relation type `{type}` not in the declared vocabulary"
+      severity: error
+      rule: "§5.4"
+      description: The vault declares `relation_types` or `relation_vocabulary` and a relation uses another type. Was W002 in 1.x.
+      since: "2.0"
+
   warnings:
 
     - id: W002
+      mode: "1.x"   # 2.0 mode reports E024
       slug: relation_type_undeclared
       message: "{rel}: relation type `{type}` not in relation_types"
       severity: warning
@@ -655,6 +714,7 @@ conformance:
       description: A relation type is not in the `relation_types` vocabulary declared in the meta note.
 
     - id: W003
+      mode: "1.x"   # 2.0 mode reports E018
       slug: missing_id
       message: "{rel}: missing `id` (required from v2.0; generate a ULID)"
       severity: warning
@@ -663,6 +723,7 @@ conformance:
       future_severity: error   # from v2.0
 
     - id: W004
+      mode: "1.x"   # 2.0 mode reports E019
       slug: invalid_id
       message: "{rel}: `id` is not a valid ULID: `{value}`"
       severity: warning
@@ -704,10 +765,24 @@ conformance:
 
     - id: W011
       slug: dossier_origin_unknown
-      message: "{rel}: dossier origin `{value}` not one of document, model, owner"
+      message: "{rel}: dossier basis `{value}` not one of document, model, owner"
       severity: warning
       rule: "§6.1"
-      description: The `dossier.origin` value is outside the allowed set (after aliases).
+      description: The `dossier.basis` value (1.x `origin`) is outside the allowed set (after aliases).
+
+    - id: W012
+      slug: dossier_origin_deprecated
+      message: "{rel}: dossier key `origin` is deprecated, write `basis`"
+      severity: warning
+      rule: "§6.1"
+      since: "2.0"
+
+    - id: W014
+      slug: updated_not_date
+      message: "{rel}: updated `{value}` is not a date YYYY-MM-DD"
+      severity: warning
+      rule: "§3.1"
+      since: "2.0"
 
   info:
     # Non-blocking notices: shown with --verbose, never change the exit code.
@@ -738,3 +813,11 @@ conformance:
       rule: R4
       description: A tag used in the note is absent from the meta note's taxonomy.
       formerly: W005
+
+    - id: I004
+      slug: new_in_2_0
+      message: "{rel}: {new} under 2.0 — {detail}"
+      severity: info
+      rule: "§11"
+      description: 1.x mode only. A finding that 2.0 reports as an error or warning; does not change the 1.x verdict.
+      since: "2.0"

@@ -1,6 +1,6 @@
 # Mosaix Audit — Skill for Claude
 
-You are auditing a **Mosaix vault** — a folder of Markdown notes that follow the Mosaix Format v1.0. This skill teaches you how to verify conformance, interpret results, and fix common issues.
+You are auditing a **Mosaix vault** — a folder of Markdown notes that follow the Mosaix Format v2.0. This skill teaches you how to verify conformance, interpret results, and fix common issues.
 
 **Prerequisite.** You should already know the format: if `mosaix-format` is installed, its rules apply here. If not, read the spec at `_meta/` or at https://mosaixformat.org.
 
@@ -41,7 +41,11 @@ If the checker is not available, you can still audit manually using the rules be
 |---|---|
 | Frontmatter present on every note outside `_inbox/`, `_private/`, and declared payload folders | R2 |
 | `title`, `updated`, `tags`, `summary`, `keywords`, `rev` present (canonical or aliased) | R2 |
-| `id` present and a valid ULID (26-char Crockford Base32, first char 0–7) | R2 — **warning** until v2.0, then error |
+| `id` present and a valid ULID (26-char Crockford Base32, first char 0–7) | R2 (E018, E019) |
+| No two notes that are not superseded share an `id` | R2 (E020) |
+| `question` ends with `?`, `origin` is human/distilled/observed, `as_of` is a date — when present | R2 (E021–E023) |
+| Every relation type is in the declared vocabulary, when one is declared | §5.4 (E024) |
+| Every dossier has `dossier.kind` and `dossier.criterion.description`; no excluded note in its fragments or links | §6.1 (E016, E017) |
 | `summary` length 120–240 characters | R2 |
 | `keywords` count 6–8 | R2 |
 | `entities` present on ≥80% of notes; each `type` in the allowed set | R2 |
@@ -55,12 +59,15 @@ If the checker is not available, you can still audit manually using the rules be
 
 | Check | Meaning |
 |---|---|
-| Tags not declared in the taxonomy | R4 — add the tag to the meta note |
 | Domain keys not declared | R4 — add the key to the meta note |
-| `rev` older than the body (stale metadata) | Enrichment is out of date |
-| Notes without any reliability marker (`status`) | No one knows if this is sourced or a guess |
-| More than 12 `entities` on a non-MOC note | The note may answer more than one question (R1) |
-| `id` missing or not a valid ULID | Becomes an error in v2.0; generate a ULID for this note |
+| `rev` older than the body (stale metadata, `--check-rev`) | Enrichment is out of date |
+| `updated` not a date (W014) | Write `YYYY-MM-DD` |
+| Entity type neither built in nor declared (W009) | Declare it in the meta note |
+| Stale dossier (W010), unknown `basis` (W011), dossier still writing `origin` (W012) | Recompute the fragments; use `basis` |
+
+Notices (info, never blocking): more than 12 `entities` on a non-MOC note (I001), no reliability marker (I002), tag not in the taxonomy (I003), and — for a vault that declares 1.x — what 2.0 would report (I004).
+
+**Version.** The checker validates against the version the vault declares (`mosaix:` in the meta note). For a vault on 1.x, missing or invalid `id` and undeclared relation types are warnings (W003, W004, W002) and the summary line says how many findings would be errors under 2.0. Run `--target=2.0` to see them as errors, and `python mosaix_migrate.py <vault> --to 2.0` for a dry run of the move.
 
 `links` entries that are valid ULIDs are resolved **id-first**: the checker matches against other notes' `id` fields before trying filename. This lets notes be renamed without breaking references. A ULID in `links` that matches no note's `id` is an **error** (not a warning).
 
@@ -162,4 +169,4 @@ Never fix silently. Always show what you changed and why.
 
 ---
 
-*Mosaix Format v1.0 — specification at https://mosaixformat.org — CC BY-SA 4.0*
+*Mosaix Format v2.0 — specification at https://mosaixformat.org — CC BY-SA 4.0*

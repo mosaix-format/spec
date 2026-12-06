@@ -276,7 +276,9 @@ implementation has them.
 | `switch_vault` | Load or switch the active vault at runtime, re-indexing it. Session management, not knowledge. |
 | `reindex` | Rebuild the in-memory index from disk. Needed after writes made outside the server: the reference server indexes once at `switch_vault` and updates only the notes it writes itself. |
 | `compose` | Assemble a `type: document` note from its `fragments`. Modes: `text` (default), `structure` (metadata only, no text), `file` (write the text to `_composed/<stem>.txt`), plus an optional `fragments` selection. |
-| `check` | Run the §10 conformance check on one note or the whole vault. |
+| `check` | Run the §10 conformance check on one note or the whole vault, with the reference checker and by the version the vault declares (`target` overrides). |
+| `list_dossiers`, `read_dossier` | Read the dossiers (§6.1) and their resolved notes. |
+| `update_dossier` | Change a dossier and save it as a new version (R7, same `id`); `fragments` and `links` recomputed. |
 | `history` | Version chain of a note, following the R7 supersession arcs. Metadata only — cheap by design. |
 
 Two consequences worth knowing when implementing a server:

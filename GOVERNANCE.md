@@ -55,11 +55,18 @@ enough.
 
 ## 5. Version declaration
 
-A note MAY declare `mosaix_version: 1.1` in its frontmatter. The checker
-validates against the declared version. If not declared, it validates against
-the latest version supported by the checker.
+A vault declares the version it targets once, in its meta note:
+`mosaix: "1.3"`. The checker validates against the declared MAJOR version:
+a vault declaring 1.x is checked with the 1.x rules and keeps its 1.x verdict
+and exit code, and the findings that a newer MAJOR would report are listed as
+info. A vault that declares nothing is checked against the latest version the
+checker supports. `--target=` overrides the declaration.
 
-This allows vaults with notes at different versions during migration.
+Moving to a new MAJOR is a decision of the vault: change the declaration when
+the checker run with `--target=<new>` reports zero errors.
+
+(Until 2.0 this section allowed a per-note `mosaix_version`. No checker ever
+read it; 2.0 drops it, see RFC 0001 §6.)
 
 ## 6. Maintainer
 

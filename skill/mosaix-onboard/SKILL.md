@@ -91,7 +91,7 @@ maintainers:
 
 # Conventions
 
-This vault follows **Mosaix Format v1.0**. Every note is atomic (one question, one note), self-describing (CORE frontmatter), and connected (no orphans, no broken links).
+This vault follows **Mosaix Format v2.0**. Every note is atomic (one question, one note), self-describing (CORE frontmatter), and connected (no orphans, no broken links).
 
 ## Reliability
 
@@ -260,4 +260,4 @@ Then update the Home MOC to link to this note.
 
 ---
 
-*Mosaix Format v1.0 — specification at https://mosaixformat.org — CC BY-SA 4.0*
+*Mosaix Format v2.0 — specification at https://mosaixformat.org — CC BY-SA 4.0*

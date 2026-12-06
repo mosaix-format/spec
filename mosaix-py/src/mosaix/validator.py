@@ -1,27 +1,18 @@
-"""validate_note(note) and validate_vault(path) → Report."""
+"""validate_note(note) and validate_vault(path) → Report.
+
+validate_vault runs the reference checker (`_audit.py`, a verbatim copy of the repository's
+`audit_reference.py`, kept identical by tests/test_audit_sync.py), so the library and the
+checker always give the same verdict: same codes, same version handling (a vault declaring
+1.x is checked with the 1.x rules), dossiers included.
+
+validate_note checks one note on its own: the rules that do not need the rest of the vault.
+"""
 from __future__ import annotations
 
-import hashlib
-import re
-import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from ._yaml import parse_frontmatter, normalise
-
-CORE_KEYS = ("title", "updated", "tags", "summary", "keywords", "rev")
-ENTITY_TYPES = {"person", "company", "product", "project", "tool", "place", "document", "event"}
-ULID_RE = re.compile(r"^[0-7][0-9A-HJKMNP-TV-Z]{25}$")
-WIKILINK = re.compile(r"(?<!!)\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|[^\]]*)?\]\]")
-EMBED = re.compile(r"!\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|[^\]]*)?\]\]")
-BODY_TAG = re.compile(r"(?<![\w/&])#((?![0-9A-Fa-f]{3,8}\b)[A-Za-z][A-Za-z0-9_/\-]*)")
-RELIABILITY_MARKERS = ("✅", "⚠️", "🟢", "🟡", "❌", "status:", "sourced", "to-confirm",
-                       "da fonte", "da confermare", "affidabilita", "affidabilità")
-EXCLUDED_DIRS = {"_inbox", "_private", ".obsidian", ".git", "node_modules", ".trash", "__pycache__", ".vault-ingest"}
-META_NAMES = {"conventions", "metodo e convenzioni", "claude", "readme", "taxonomy", "tag index", "tassonomia", "indice tag"}
-META_DIRS = {"_meta", "99-meta", "meta"}
-LEDGER_NAMES = {"open questions", "assunzioni da confermare", "domande aperte"}
-MOC_NAMES = {"home", "00-index", "index", "00-indice", "indice"}
+from . import _audit
 
 
 @dataclass
@@ -35,6 +26,10 @@ class Issue:
 class Report:
     errors: list[Issue] = field(default_factory=list)
     warnings: list[Issue] = field(default_factory=list)
+    info: list[Issue] = field(default_factory=list)
+    target: str = "2.0"                 # "2.0", or "1.x" for a vault that declares 1.x
+    declared: str | None = None         # the `mosaix:` value of the meta note
+    would_fail_2_0: int | None = None   # 1.x mode: findings that are errors under 2.0
 
     @property
     def conformant(self) -> bool:
@@ -44,276 +39,98 @@ class Report:
     def is_conformant(self) -> bool:
         return not self.errors
 
-    def _e(self, code: str, path: str | None, **kw: object) -> None:
-        msg = _MESSAGES_E.get(code, code)
-        try:
-            msg = msg.format(**kw)
-        except (KeyError, IndexError):
-            pass
-        self.errors.append(Issue(code=code, message=msg, path=path))
-
-    def _w(self, code: str, path: str | None, **kw: object) -> None:
-        msg = _MESSAGES_W.get(code, code)
-        try:
-            msg = msg.format(**kw)
-        except (KeyError, IndexError):
-            pass
-        self.warnings.append(Issue(code=code, message=msg, path=path))
+    def _add(self, severity: str, f: "_audit.Finding") -> None:
+        issue = Issue(code=f.code, message=str(f), path=f.rel)
+        {"error": self.errors, "warning": self.warnings, "info": self.info}[severity].append(issue)
 
 
-_MESSAGES_E: dict[str, str] = {
-    "E001": "{rel}: no frontmatter",
-    "E002": "{rel}: missing `{key}`",
-    "E003": "{rel}: summary length {len} (120–240)",
-    "E004": "{rel}: keywords count {count} (6–8)",
-    "E005": "{rel}: entity type `{type}` not allowed",
-    "E006": "{rel}: broken link [[{target}]]",
-    "E007": "{rel}: orphan (no incoming link)",
-    "E008": "{rel}: links id `{ulid}` does not resolve to any note",
-    "E009": "{rel}: links target `{target}` does not exist",
-    "E010": "{rel}: document with {count} fragments (≥2)",
-    "E011": "{rel}: fragment `{fragment}` does not exist",
-    "E012": "vault: no MOC note (type: moc, or Home/00-Index)",
-    "E013": "vault: no meta note (§5.4)",
-    "E014": "vault: no open-questions ledger (§5.3)",
-    "E015": "vault: entities coverage {n}/{total} = {pct} (<80%)",
-}
-_MESSAGES_W: dict[str, str] = {
-    "W001": "{rel}: {count} entities (>12); is this one question? (R1)",
-    "W002": "{rel}: relation type `{type}` not in relation_types",
-    "W003": "{rel}: missing `id` (required from v2.0; generate a ULID)",
-    "W004": "{rel}: `id` is not a valid ULID: `{value}`",
-    "W005": "{rel}: tag #{tag} not declared in meta note",
-    "W006": "meta note declares no tags: taxonomy check skipped",
-    "W007": "{rel}: no reliability marker",
-    "W008": "{rel}: rev may be stale (hint only)",
-}
-
-
-def validate_note(note, *, entity_types: set[str] | None = None) -> Report:
-    """Validate a single Note against Mosaix rules. Returns a Report."""
-    from .parser import Note  # local to avoid circular at module level
-    report = Report()
-    rel = str(note.path)
-    et = entity_types or ENTITY_TYPES
-
-    if note.frontmatter_raw is None:
-        report._e("E001", rel, rel=rel)
-        return report
-
-    fm = normalise(note.frontmatter_raw)
-
-    for k in CORE_KEYS:
-        if k == "title":
-            continue
-        if not fm.get(k) and fm.get(k) != 0:
-            report._e("E002", rel, rel=rel, key=k)
-
-    s = str(fm.get("summary", ""))
-    if s and not (120 <= len(s) <= 240):
-        report._e("E003", rel, rel=rel, len=len(s))
-
-    kw = fm.get("keywords", [])
-    if isinstance(kw, list) and kw and not (6 <= len(kw) <= 8):
-        report._e("E004", rel, rel=rel, count=len(kw))
-
-    ents = fm.get("entities", [])
-    if isinstance(ents, list):
-        for e in ents:
-            if isinstance(e, dict) and str(e.get("type", "")).lower() not in et:
-                report._e("E005", rel, rel=rel, type=e.get("type"))
-
-    note_id = fm.get("id")
-    if not note_id:
-        report._w("W003", rel, rel=rel)
-    elif not ULID_RE.match(str(note_id)):
-        report._w("W004", rel, rel=rel, value=note_id)
-
-    text = (note.frontmatter_raw or {})
-    body_and_fm = note.body + " " + " ".join(f"{k}:{v}" for k, v in fm.items())
-    if not any(m in body_and_fm for m in RELIABILITY_MARKERS):
-        report._w("W007", rel, rel=rel)
-
+def validate_vault(path: Path | str, *, check_rev: bool = False, exclude: tuple[str, ...] = (),
+                   target: str | None = None) -> Report:
+    """Validate an entire vault with the reference checker. `target` ("1.3", "2.0") overrides
+    the version the vault declares in its meta note."""
+    r = _audit.audit(Path(path), check_rev=check_rev, exclude=exclude, target=target)
+    report = Report(target=r["target"], declared=r["mosaix"], would_fail_2_0=r["would_fail_2_0"])
+    for f in r["findings"]:
+        sev = f["severity"]
+        issue = Issue(code=f["code"] or "", message=f["message"], path=f["path"])
+        {"error": report.errors, "warning": report.warnings, "info": report.info}[sev].append(issue)
     return report
 
 
-def validate_vault(path: Path | str, *, check_rev: bool = False, exclude: tuple[str, ...] = ()) -> Report:
-    """Validate an entire vault directory. Wraps audit() logic."""
-    from collections import defaultdict
-    vault = Path(path)
-    report = Report()
-    notes: dict[str, dict] = {}
-    all_md: dict[str, Path] = {}
+def validate_note(note, *, entity_types: set[str] | None = None, target: str = "2.0") -> Report:
+    """Validate a single Note: CORE keys, `id`, the optional keys and the dossier map.
+    Vault-level checks (links, orphans, duplicate ids, taxonomy) need validate_vault."""
+    report = Report(target="1.x" if str(target).startswith("1") else "2.0")
+    v2 = report.target == "2.0"
+    rel = str(note.path)
+    et = entity_types or _audit.ENTITY_TYPES
 
-    files = []
-    for p in vault.rglob("*.md"):
-        rel_parts = p.relative_to(vault).parts
-        rel = "/".join(rel_parts)
-        all_md.setdefault(p.stem, p)
-        if any(part in EXCLUDED_DIRS for part in rel_parts[:-1]):
-            continue
-        if any(rel.startswith(x) for x in exclude):
-            continue
-        files.append((p, rel_parts, rel))
+    if note.frontmatter_raw is None:
+        report._add("error", _audit._e("E001", rel=rel))
+        return report
+    raw = note.frontmatter_raw
+    if note.path and Path(note.path).is_file():
+        # the checker's parser reads nested maps (the `dossier` block); the library's light one does not
+        raw = _audit.parse_frontmatter(Path(note.path).read_text(encoding="utf-8", errors="replace"))[0] or raw
+    fm = _audit.normalise(raw)  # same aliases as the checker, dossier map included
 
-    meta_decl: dict = {}
-    for p, rel_parts, rel in files:
-        is_meta = p.stem.lower() in META_NAMES or any(part.lower() in META_DIRS for part in rel_parts[:-1])
-        if not is_meta:
-            continue
-        fm, _ = parse_frontmatter(p.read_text(encoding="utf-8", errors="replace"))
-        if fm and "mosaix" in fm:
-            meta_decl = fm
-            break
+    for k in _audit.CORE_KEYS:
+        if k != "title" and (k not in fm or fm[k] in ("", [], None)):
+            report._add("error", _audit._e("E002", rel=rel, key=k))
+    s = str(fm.get("summary", ""))
+    if s and not (120 <= len(s) <= 240):
+        report._add("error", _audit._e("E003", rel=rel, len=len(s)))
+    kw = fm.get("keywords", [])
+    if isinstance(kw, list) and kw and not (6 <= len(kw) <= 8):
+        report._add("error", _audit._e("E004", rel=rel, count=len(kw)))
+    for e in fm.get("entities", []) or []:
+        if isinstance(e, dict):
+            t = e.get("type", "")
+            if not t or not isinstance(t, str):
+                report._add("error", _audit._e("E005", rel=rel, type=t))
+            elif t.lower() not in et:
+                report._add("warning", _audit._w("W009", rel=rel, type=t))
 
-    extra_aliases = meta_decl.get("aliases") if isinstance(meta_decl.get("aliases"), dict) else {}
-    entity_types = set(ENTITY_TYPES) | {str(t).lower() for t in (meta_decl.get("entity_types") or [])}
-    payload = tuple(str(x) for x in (meta_decl.get("payload") or []))
-    relation_types = {str(t).lower() for t in (meta_decl.get("relation_types") or [])}
+    nid = fm.get("id")
+    if not nid:
+        report._add(*(("error", _audit._e("E018", rel=rel)) if v2 else ("warning", _audit._w("W003", rel=rel))))
+    elif not _audit.ULID_RE.match(str(nid)):
+        report._add(*(("error", _audit._e("E019", rel=rel, value=nid)) if v2
+                      else ("warning", _audit._w("W004", rel=rel, value=nid))))
 
-    for p, rel_parts, rel in files:
-        if any(rel.startswith(x) for x in payload):
-            continue
-        text = p.read_text(encoding="utf-8", errors="replace")
-        fm, body = parse_frontmatter(text)
-        if fm is not None:
-            fm = normalise(fm, extra_aliases)
-        is_meta = p.stem.lower() in META_NAMES or any(part.lower() in META_DIRS for part in rel_parts[:-1])
-        notes[p.stem] = {"path": p, "fm": fm, "body": body, "rel": rel, "is_meta": is_meta}
+    if v2:
+        q = fm.get("question")
+        if isinstance(q, str) and q.strip() and not q.strip().endswith("?"):
+            report._add("error", _audit._e("E021", rel=rel))
+        o = fm.get("origin")
+        if isinstance(o, str) and o.strip():
+            ov = _audit.NOTE_ORIGIN_ALIASES.get(o.strip().lower(), o.strip().lower())
+            if ov not in _audit.NOTE_ORIGINS:
+                report._add("error", _audit._e("E022", rel=rel, value=o))
+        a = fm.get("as_of")
+        if a not in (None, "", []) and not _audit.DATE_RE.match(str(a).strip()):
+            report._add("error", _audit._e("E023", rel=rel, value=a))
+        u = fm.get("updated")
+        if u not in (None, "", []) and not _audit.DATE_RE.match(str(u).strip()):
+            report._add("warning", _audit._w("W014", rel=rel, value=u))
 
-    id_to_stem: dict[str, str] = {}
-    for name, n in notes.items():
-        if n["fm"] and isinstance(n["fm"].get("id"), str):
-            id_to_stem[n["fm"]["id"]] = name
+    dos = fm.get("dossier")
+    if isinstance(dos, dict):
+        crit = dos.get("criterion") if isinstance(dos.get("criterion"), dict) else {}
+        if not str(dos.get("kind") or "").strip():
+            report._add("error", _audit._e("E016", rel=rel, key="dossier.kind"))
+        if not str(crit.get("description") or "").strip():
+            report._add("error", _audit._e("E016", rel=rel, key="dossier.criterion.description"))
+        basis = str(dos.get("basis") or "").strip()
+        if basis and basis not in _audit.DOSSIER_BASES:
+            report._add("warning", _audit._w("W011", rel=rel, value=basis))
+        if v2 and dos.get("_deprecated_origin"):
+            report._add("warning", _audit._w("W012", rel=rel))
 
-    incoming: dict[str, int] = defaultdict(int)
-    declared_tags: set[str] = {str(t) for t in (meta_decl.get("tags") or [])}
-    has_moc = has_meta = has_ledger = False
-    entity_count = 0
-
-    for name, n in notes.items():
-        fm, body, rel = n["fm"], n["body"], n["rel"]
-        low = name.lower()
-        if n["is_meta"]:
-            has_meta = True
-            declared_tags |= set(BODY_TAG.findall(body))
-            declared_tags |= set(re.findall(r"`#([A-Za-z0-9_/\-]+)`", body))
-        if low in LEDGER_NAMES:
-            has_ledger = True
-
-        for target in set(WIKILINK.findall(body)) | set(EMBED.findall(body)):
-            t = target.strip().split("/")[-1]
-            if t in all_md:
-                incoming[t] += 1
-            elif "." not in t:
-                report._e("E006", rel, rel=rel, target=target)
-
-        if fm is None:
-            report._e("E001", rel, rel=rel)
-            continue
-
-        ntype = str(fm.get("type", "")).lower()
-        if ntype == "moc" or "moc" in low or low in MOC_NAMES:
-            has_moc = True
-
-        for k in CORE_KEYS:
-            if k == "title":
-                continue
-            if not fm.get(k) and fm.get(k) != 0:
-                report._e("E002", rel, rel=rel, key=k)
-
-        s = str(fm.get("summary", ""))
-        if s and not (120 <= len(s) <= 240):
-            report._e("E003", rel, rel=rel, len=len(s))
-        kw = fm.get("keywords", [])
-        if isinstance(kw, list) and kw and not (6 <= len(kw) <= 8):
-            report._e("E004", rel, rel=rel, count=len(kw))
-
-        ents = fm.get("entities", [])
-        if isinstance(ents, list) and ents:
-            entity_count += 1
-            if len(ents) > 12 and ntype != "moc" and not n["is_meta"]:
-                report._w("W001", rel, rel=rel, count=len(ents))
-            for e in ents:
-                if isinstance(e, dict) and str(e.get("type", "")).lower() not in entity_types:
-                    report._e("E005", rel, rel=rel, type=e.get("type"))
-
-        if relation_types:
-            for r in fm.get("relations", []) or []:
-                if isinstance(r, dict) and str(r.get("type", "")).lower() not in relation_types:
-                    report._w("W002", rel, rel=rel, type=r.get("type"))
-
-        note_id = fm.get("id")
-        if not note_id:
-            report._w("W003", rel, rel=rel)
-        elif not ULID_RE.match(str(note_id)):
-            report._w("W004", rel, rel=rel, value=note_id)
-
-        for target in fm.get("links", []) or []:
-            t = str(target).strip()
-            if ULID_RE.match(t):
-                if t in id_to_stem:
-                    incoming[id_to_stem[t]] += 1
-                else:
-                    report._e("E008", rel, rel=rel, ulid=t)
-            elif t in all_md:
-                incoming[t] += 1
-            else:
-                report._e("E009", rel, rel=rel, target=t)
-
-        if ntype == "document":
-            frags = fm.get("fragments", []) or []
-            if len(frags) < 2:
-                report._e("E010", rel, rel=rel, count=len(frags))
-            for f in frags:
-                if str(f) not in all_md:
-                    report._e("E011", rel, rel=rel, fragment=f)
-
-        if n["is_meta"]:
-            declared_tags |= {str(t) for t in (fm.get("tags", []) or [])}
-        n["tags"] = set(BODY_TAG.findall(body)) | {str(t) for t in (fm.get("tags", []) or [])}
-
-        body_and_fm = body + " " + " ".join(f"{k}:{v}" for k, v in fm.items())
-        if not any(m in body_and_fm for m in RELIABILITY_MARKERS):
-            report._w("W007", rel, rel=rel)
-
-        if check_rev and fm.get("rev"):
-            digest = hashlib.sha256(body.strip().encode("utf-8")).hexdigest()[:12]
-            if digest != str(fm["rev"]):
-                report._w("W008", rel, rel=rel)
-
-    for name, n in notes.items():
-        low = name.lower()
-        # R7: le copie _superseded non hanno link entranti per costruzione.
-        # Esentarle da E007 evita il ciclo infinito di riparazione (ogni fix
-        # su Home.md crea una nuova copia _superseded di Home → nuovo orfano).
-        is_superseded = (
-            name.endswith("_superseded")
-            or (n["fm"] and str(n["fm"].get("status", "")).lower() == "superseded")
-        )
-        if (incoming.get(name, 0) == 0
-                and not n["is_meta"]
-                and low not in LEDGER_NAMES
-                and "moc" not in low
-                and low not in MOC_NAMES
-                and not is_superseded):
-            report._e("E007", n["rel"], rel=n["rel"])
-
-    if declared_tags:
-        for name, n in notes.items():
-            for t in n.get("tags", set()):
-                if t not in declared_tags and not t.startswith(("type/", "status/", "tipo/", "stato/")):
-                    report._w("W005", n["rel"], rel=n["rel"], tag=t)
-    else:
-        report._w("W006", None)
-
-    if not has_moc:
-        report._e("E012", None)
-    if not has_meta:
-        report._e("E013", None)
-    if not has_ledger:
-        report._e("E014", None)
-    if notes and entity_count / len(notes) < 0.80:
-        report._e("E015", None, n=entity_count, total=len(notes), pct=f"{entity_count/len(notes):.0%}")
-
+        def names(k):
+            v = fm.get(k) or []
+            return [str(x).strip() for x in (v if isinstance(v, list) else [v]) if str(x).strip()]
+        excluded = set(names("excluded"))
+        for x in sorted(excluded & (set(names("fragments")) | set(names("links")))):
+            report._add("error", _audit._e("E017", rel=rel, note=x))
     return report

@@ -1,4 +1,4 @@
-# Mosaix Format v1.0 — CORE frontmatter keys (§3.1)
+# Mosaix Format v2.0 — CORE frontmatter keys (§3.1)
 # Required for conformance unless marked optional.
 keys:
   - key: title
@@ -12,9 +12,9 @@ keys:
     constraint: >
       must be a valid ULID (regex: ^[0-7][0-9A-HJKMNP-TV-Z]{25}$); generated once at note
       creation and never changed; checker resolves ULID-format `links` entries id-first;
-      missing = warning in v1.0, error from v2.0
+      required and unique (among notes that are not superseded) in 2.0; a new version keeps the id
     default: ~
-    required: true  # soft: warning until v2.0, then error
+    required: true  # 2.0: E018 missing, E019 invalid, E020 duplicate
 
   - key: updated
     type: date  # YYYY-MM-DD
@@ -65,3 +65,21 @@ keys:
     required: true
 
 # Canonical key order (§3.1): title · id · updated · [domain keys] · summary · keywords · entities · relations · links · rev
+
+  - key: question
+    type: string
+    constraint: the single question the note answers (R1); MUST end with `?` (E021 in 2.0). Alias `domanda`
+    default: ~
+    required: false
+
+  - key: origin
+    type: enum  # human | distilled | observed
+    constraint: who wrote the note (E022 in 2.0 if another value). Alias `origine`. Not the dossier's `basis`
+    default: ~
+    required: false
+
+  - key: as_of
+    type: date  # YYYY-MM-DD
+    constraint: when the described fact was true (E023 in 2.0 if not a date). Alias `data_fatto`
+    default: ~
+    required: false

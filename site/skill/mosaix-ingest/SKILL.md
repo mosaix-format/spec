@@ -151,4 +151,4 @@ The split point is whether each chunk answers a question someone would search fo
 
 ---
 
-*Mosaix Format v1.0 — specification at https://mosaixformat.org — CC BY-SA 4.0*
+*Mosaix Format v2.0 — specification at https://mosaixformat.org — CC BY-SA 4.0*

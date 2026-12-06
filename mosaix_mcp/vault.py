@@ -32,7 +32,7 @@ KEY_ALIASES: dict[str, str] = {
 # §6.1 dossier: le chiavi dentro la mappa `dossier` (e nel suo `criterion`), i valori di `origin`
 DOSSIER_ALIASES: dict[str, str] = {
     "tipo": "kind", "criterio": "criterion", "descrizione": "description", "filtri": "filters",
-    "origine": "origin", "cartelle": "folders", "tipi": "types", "entita": "entities", "documenti": "documents",
+    "origine": "basis", "origin": "basis", "base": "basis", "cartelle": "folders", "tipi": "types", "entita": "entities", "documenti": "documents",
 }
 DOSSIER_ORIGINS = {"document", "model", "owner"}
 DOSSIER_ORIGIN_ALIASES: dict[str, str] = {"documento": "document", "catalogo": "document", "modello": "model",
@@ -242,9 +242,9 @@ def _canon_dossier(d: dict) -> dict:
         if canon in out and canon != k:
             continue
         out[canon] = _canon_dossier(v) if isinstance(v, dict) else v
-    if isinstance(out.get("origin"), str):
-        o = out["origin"].lower()
-        out["origin"] = DOSSIER_ORIGIN_ALIASES.get(o, o)
+    if isinstance(out.get("basis"), str):   # 2.0: `basis` (1.x `origin`, still read)
+        o = out["basis"].lower()
+        out["basis"] = DOSSIER_ORIGIN_ALIASES.get(o, o)
     return out
 
 
@@ -266,10 +266,26 @@ def dossier_members(fm: dict, exists) -> list[str]:
     return [s for s in dict.fromkeys(base + _names(fm, "added")) if s not in excluded and exists(s)]
 
 
+def _flow(v) -> str:
+    """A value inside a flow map or list: maps and lists recurse, strings are quoted when needed."""
+    if isinstance(v, dict):
+        return "{" + ", ".join(f"{k}: {_flow(x)}" for k, x in v.items()) + "}"
+    if isinstance(v, list):
+        return "[" + ", ".join(_flow(x) for x in v) + "]"
+    sv = "~" if v is None else str(v)
+    if v is not None and (any(c in sv for c in ':#{}[],"\'') or sv != sv.strip() or not sv):
+        sv = '"' + sv.replace('"', '\\"') + '"'
+    return sv
+
+
 def serialize_frontmatter(fm: dict) -> str:
-    """Serialize a dict to YAML frontmatter (Mosaix subset). Returns '---\\n...\\n---\\n'."""
+    """Serialize a dict to YAML frontmatter (Mosaix subset). Returns '---\\n...\\n---\\n'.
+    A nested map (the §6.1 `dossier` block) is written as a flow map, which every Mosaix reader parses."""
     lines = ["---"]
     for k, v in fm.items():
+        if isinstance(v, dict):
+            lines.append(f"{k}: {_flow(v)}")
+            continue
         if isinstance(v, list):
             if not v:
                 lines.append(f"{k}: []")
@@ -297,10 +313,44 @@ def serialize_frontmatter(fm: dict) -> str:
 
 # ── Note validation ──────────────────────────────────────────────────────────
 
+def new_ulid() -> str:
+    """A new ULID: 48-bit millisecond time + 80 random bits, Crockford Base32."""
+    import secrets
+    import time
+    alphabet = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+    n = (int(time.time() * 1000) << 80) | secrets.randbits(80)
+    return "".join(alphabet[(n >> (5 * i)) & 31] for i in range(25, -1, -1))
+
+
+DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
 def _validate_note(fm: dict) -> list[str]:
-    """Return a list of §10 violation strings for a single note's frontmatter."""
+    """Return a list of §10 violation strings for a single note's frontmatter (2.0 rules)."""
     nfm = normalise(dict(fm))
     violations: list[str] = []
+    nid = str(nfm.get("id") or "").strip()
+    if nid and not ULID_RE.match(nid):
+        violations.append(f"`id` is not a valid ULID: `{nid}` (E019)")
+    q = nfm.get("question")
+    if isinstance(q, str) and q.strip() and not q.strip().endswith("?"):
+        violations.append("question must end with `?` (E021)")
+    o = nfm.get("origin")
+    if isinstance(o, str) and o.strip() and o.strip().lower() not in ("human", "distilled", "observed"):
+        violations.append(f"origin `{o}` must be human, distilled or observed (E022)")
+    a = nfm.get("as_of")
+    if a not in (None, "", []) and not DATE_RE.match(str(a).strip()):
+        violations.append(f"as_of `{a}` must be a date YYYY-MM-DD (E023)")
+    if is_dossier(nfm):
+        dos = nfm["dossier"]
+        crit = dos.get("criterion") if isinstance(dos.get("criterion"), dict) else {}
+        if not str(dos.get("kind") or "").strip():
+            violations.append("dossier without `dossier.kind` (E016)")
+        if not str(crit.get("description") or "").strip():
+            violations.append("dossier without `dossier.criterion.description` (E016)")
+        excluded = set(_names(nfm, "excluded"))
+        for x in sorted(excluded & (set(_names(nfm, "fragments")) | set(_names(nfm, "links")))):
+            violations.append(f"dossier lists excluded note `{x}` in fragments or links (E017)")
     for k in CORE_KEYS:
         if k == "title":
             continue
@@ -449,10 +499,10 @@ def _check(
             if "members" in fm and set(_names(fm, "fragments")) != set(dossier_members(fm, lambda s: s in all_stems)):
                 warnings.append({"id": "W010",
                                  "message": f"{rel}: dossier fragments differ from members + added - excluded (stale dossier)"})
-            origin = str(dos.get("origin") or "").strip()
-            if origin and origin not in DOSSIER_ORIGINS:
+            basis = str(dos.get("basis") or "").strip()
+            if basis and basis not in DOSSIER_ORIGINS:
                 warnings.append({"id": "W011",
-                                 "message": f"{rel}: dossier origin `{origin}` not one of document, model, owner"})
+                                 "message": f"{rel}: dossier basis `{basis}` not one of document, model, owner"})
 
     # Phase 3: vault-level checks (only when not checking a single note)
     if not target_rel:
@@ -827,7 +877,7 @@ class VaultIndex:
         out: list[dict] = []
         for _rel, n in self._notes.items():
             fm = n["fm"] or {}
-            if not is_dossier(fm):
+            if not is_dossier(fm) or is_superseded(n["stem"], fm):
                 continue
             dos = fm["dossier"]
             if kind and str(dos.get("kind", "")).lower() != kind.lower():
@@ -836,7 +886,8 @@ class VaultIndex:
             members = dossier_members(fm, lambda s: s in self._by_stem)
             out.append({
                 "path": n["rel"], "title": fm.get("title", n["stem"]), "kind": dos.get("kind", ""),
-                "origin": dos.get("origin", ""), "criterion": crit.get("description", ""),
+                "basis": dos.get("basis", ""), "origin": dos.get("basis", ""),  # `origin`: 1.x name, kept for clients
+                "criterion": crit.get("description", ""),
                 "notes": len(members), "stale": set(_names(fm, "fragments")) != set(members),
                 "updated": str(fm.get("updated", "")),
             })
@@ -864,14 +915,17 @@ class VaultIndex:
                           "summary": mfm.get("summary", ""), "status": mfm.get("status", "")})
         return {
             "path": n["rel"], "title": fm.get("title", n["stem"]), "summary": fm.get("summary", ""),
-            "kind": dos.get("kind", ""), "origin": dos.get("origin", ""), "criterion": dos.get("criterion", {}),
+            "kind": dos.get("kind", ""), "basis": dos.get("basis", ""), "origin": dos.get("basis", ""), "criterion": dos.get("criterion", {}),
             "added": _names(fm, "added"), "excluded": _names(fm, "excluded"),
             "external_links": _names(fm, "external_links"), "notes": notes,
             "stale": set(_names(fm, "fragments")) != set(members),
         }
 
-    def check(self, path: str | None = None) -> dict:
-        """Run §10 conformance check on one note or the entire vault."""
+    def check(self, path: str | None = None, target: str | None = None) -> dict:
+        """Run the §10 conformance check with the reference checker (`_audit.py`, a copy of
+        audit_reference.py): same codes and verdict, 1.x/2.0 by the version the vault declares
+        (or `target`). With `path`, only that note's findings (vault-level ones are left out)."""
+        from . import _audit
         target_rel: str | None = None
         if path:
             try:
@@ -879,7 +933,76 @@ class VaultIndex:
                 target_rel = n["rel"]
             except KeyError:
                 raise ValueError(f"Note not found: {path!r}")
-        return _check(self._notes, self._all_stems, target_rel)
+        r = _audit.audit(self.root, target=target)
+        out: dict[str, list] = {"errors": [], "warnings": [], "info": []}
+        for f in r["findings"]:
+            if target_rel and f["path"] != target_rel:
+                continue
+            out[{"error": "errors", "warning": "warnings", "info": "info"}[f["severity"]]].append(
+                {"id": f["code"], "message": f["message"]})
+        return {**out, "notes_checked": 1 if target_rel else r["notes"], "target": r["target"],
+                "declared": r["mosaix"], "would_fail_2_0": r["would_fail_2_0"],
+                "conformant": not out["errors"]}
+
+    def update_dossier(self, path: str, add: list[str] | None = None, exclude: list[str] | None = None,
+                       members: list[str] | None = None, unexclude: list[str] | None = None,
+                       remove_added: list[str] | None = None, criterion: str | None = None,
+                       basis: str | None = None, supersede: bool = True) -> dict:
+        """Change a dossier (§6.1) and write it as a new version (R7: the previous one is kept as
+        `*_superseded.md`, with the same id). `members` replaces the computed list; `add` / `exclude`
+        are a person's choices. An exclusion is a decision: `unexclude` exists only for a person's
+        explicit request, never for an automated step. `fragments` and `links` are recomputed as
+        members + added - excluded, restricted to existing notes, and `members_rev` is refreshed.
+        The body is not touched."""
+        import datetime
+        rel, n = self._resolve(path)
+        text = n["path"].read_text(encoding="utf-8")
+        raw, body = parse_frontmatter(text)
+        if not is_dossier(normalise(dict(raw or {}))):
+            raise ValueError(f"{rel!r} is not a dossier (no `dossier` map, §6.1)")
+        fm = normalise(dict(raw))
+        dos = dict(fm["dossier"])
+        dos.pop("_deprecated_origin", None)
+        exists = lambda s: s in self._by_stem or s in self._all_stems
+        def resolve(names):
+            out = []
+            for x in names or []:
+                x = str(x).strip()
+                if x.endswith(".md"):
+                    x = Path(x).stem
+                if not exists(x):
+                    raise ValueError(f"no note named {x!r}")
+                out.append(x)
+            return out
+        cur_members = _names(fm, "members") if "members" in fm else []
+        cur_added, cur_excl = _names(fm, "added"), _names(fm, "excluded")
+        if members is not None:
+            cur_members = resolve(members)
+        cur_added = [x for x in dict.fromkeys(cur_added + resolve(add)) if x not in set(remove_added or [])]
+        cur_excl = list(dict.fromkeys(cur_excl + resolve(exclude)))
+        if unexclude:
+            cur_excl = [x for x in cur_excl if x not in set(unexclude)]
+        if criterion is not None:
+            crit = dict(dos.get("criterion") or {}) if isinstance(dos.get("criterion"), dict) else {}
+            crit["description"] = criterion
+            dos["criterion"] = crit
+        if basis is not None:
+            if basis not in ("document", "model", "owner"):
+                raise ValueError("basis must be document, model or owner")
+            dos["basis"] = basis
+        excluded = set(cur_excl)
+        resolved = [s for s in dict.fromkeys(cur_members + cur_added) if s not in excluded and exists(s)]
+        new = {}
+        for k, v in fm.items():
+            new[k] = v
+        new["dossier"] = dos
+        new["members"], new["added"], new["excluded"] = cur_members, cur_added, cur_excl
+        new["fragments"] = resolved
+        new["links"] = resolved
+        new["members_rev"] = hashlib.sha256("\n".join(sorted(resolved)).encode("utf-8")).hexdigest()[:12]
+        new["updated"] = datetime.date.today().isoformat()
+        res = self.write_note(rel, new, body, supersede=supersede)
+        return {**res, "notes": len(resolved), "fragments": resolved, "excluded": cur_excl}
 
     def delete_note(self, path: str, force: bool = False) -> dict:
         """Rimuovi una nota dal vault, con guardia sui link entranti (MCP-TOOL-SURFACE).
@@ -1065,6 +1188,16 @@ class VaultIndex:
         con `supersede=False` il file viene sovrascritto in place, senza copie: serve per le
         correzioni che non meritano una versione (refusi, formattazione).
         """
+        frontmatter = dict(frontmatter)
+        if not any(k in frontmatter for k in ("id",)) or not str(frontmatter.get("id") or "").strip():
+            # 2.0: every note carries an id. A new note gets one; a new version keeps the id of the
+            # note it replaces, so that links by id keep pointing at the current version.
+            rel0 = path.lstrip("/").replace("\\", "/")
+            prev = self._notes.get(rel0)
+            prev_id = str(((prev or {}).get("fm") or {}).get("id") or "").strip()
+            frontmatter = {**{k: v for k, v in frontmatter.items() if k == "title"},
+                           "id": prev_id if ULID_RE.match(prev_id) else new_ulid(),
+                           **{k: v for k, v in frontmatter.items() if k not in ("title", "id")}}
         violations = _validate_note(frontmatter)
         if violations:
             raise ValueError("Validation failed:\n" + "\n".join(f"  - {v}" for v in violations))

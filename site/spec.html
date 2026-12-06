@@ -6,7 +6,7 @@
 <title>Mosaix Format — Specification 1.3</title>
 <meta name="description" content="The Mosaix Format specification, version 1.3: the note, the core keys, links and the graph, vault structure, composed documents and dossiers, the seven rules and one agent recommendation, conformance, and reference material.">
 <link rel="canonical" href="https://mosaixformat.org/spec.html">
-<link rel="alternate" type="text/markdown" href="Mosaix-Format-v1.3.en.md" title="Specification (Markdown)">
+<link rel="alternate" type="text/markdown" href="Mosaix-Format-v2.0.en.md" title="Specification (Markdown)">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="stylesheet" href="fonts/plex.css">
 <style>
@@ -96,7 +96,7 @@
 <nav class="top">
   <a class="brand" href="index.html" aria-label="Mosaix home"><svg viewBox="0 0 100 100" aria-hidden="true"><g fill="currentColor"><polygon transform="translate(31 31) rotate(41)" points="-15,-13 13,-15 15,13 -13,15"/><polygon transform="translate(69 30) rotate(47)" points="-12,-13 13,-12 12,13 -13,12"/><polygon transform="translate(30 69) rotate(44)" points="-13,-12 12,-13 13,12 -12,13"/></g><polygon transform="translate(70 70) rotate(49)" points="-14,-14 14,-13 13,14 -14,13" fill="none" stroke="currentColor" stroke-width="4"/></svg>mosaix</a>
   <ul><li><a href="index.html">Format</a></li><li><a class="on" href="spec.html">Specification</a></li><li><a href="#checker">Check a vault</a></li><li><a href="https://github.com/mosaix-format/spec">GitHub ↗</a></li></ul>
-  <span class="ver">v1.3.1 · 2026-12</span>
+  <span class="ver">v2.0 · 2026-12</span>
 </nav>
 
 <div class="layout">
@@ -142,12 +142,12 @@
   <a href="#compared">Compared with</a>
   <a href="#faq">FAQ</a>
   <a href="#license">License</a>
-  <div class="lang"><a class="on" href="#">EN</a><a href="Mosaix-Format-v1.3.it.md" download title="Traduzione di cortesia (Markdown)">IT ↓</a></div>
-  <div class="dl"><a href="audit_reference.py" download>audit_reference.py</a><a href="spec.yaml" download>spec.yaml</a><a href="Mosaix-Format-v1.3.en.md" download>Specification (Markdown)</a><a href="mosaix-example-vault.zip" download>Example vault (.zip)</a><a href="mosaix-bakery-vault.zip" download>Second example: a bakery (.zip)</a><a href="badge.svg" download>Conformance badge (.svg)</a></div>
+  <div class="lang"><a class="on" href="#">EN</a><a href="Mosaix-Format-v2.0.it.md" download title="Traduzione di cortesia (Markdown)">IT ↓</a></div>
+  <div class="dl"><a href="audit_reference.py" download>audit_reference.py</a><a href="spec.yaml" download>spec.yaml</a><a href="Mosaix-Format-v2.0.en.md" download>Specification (Markdown)</a><a href="Mosaix-Format-v1.3.en.md" download>1.3 (Markdown)</a><a href="mosaix-example-vault.zip" download>Example vault (.zip)</a><a href="mosaix-bakery-vault.zip" download>Second example: a bakery (.zip)</a><a href="badge.svg" download>Conformance badge (.svg)</a></div>
 </aside>
 
 <article class="doc">
-  <div class="meta">Mosaix Format · Specification and reference · v1.3.1 · 2026-12-05 · CC BY-SA 4.0 · English is normative</div>
+  <div class="meta">Mosaix Format · Specification and reference · v2.0.0 · 2026-12-05 · CC BY-SA 4.0 · English is normative</div>
   <h1>Mosaix Format</h1>
   <p class="lede">A file-level format for knowledge vaults made of atomic, self-describing notes. Machines retrieve one note at a time and have enough context to act. People read many notes as one document. Nothing is silently lost.</p>
 
@@ -197,7 +197,7 @@ my-vault/
 
   <!-- ================= SPEC ================= -->
   <h2 id="s0"><span class="no">§0</span>Status of this document</h2>
-  <p>This document specifies the <b>Mosaix Format</b>, version 1.3.1. The name comes from the mosaic: every note is a tile that stands on its own, and the picture exists only in the whole. It is licensed under CC BY-SA 4.0: you may copy, adapt and redistribute it, including commercially, provided you credit the author and release derivatives under the same license. The name "Mosaix Format" and its version numbering are part of the specification: a vault may claim conformance to "Mosaix 1.3" only if it satisfies §10.</p>
+  <p>This document specifies the <b>Mosaix Format</b>, version 2.0.0. The name comes from the mosaic: every note is a tile that stands on its own, and the picture exists only in the whole. It is licensed under CC BY-SA 4.0: you may copy, adapt and redistribute it, including commercially, provided you credit the author and release derivatives under the same license. The name "Mosaix Format" and its version numbering are part of the specification: a vault may claim conformance to "Mosaix 1.3" only if it satisfies §10.</p>
   <p>The key words <span class="kw">MUST</span>, <span class="kw">MUST NOT</span>, <span class="kw">SHOULD</span>, <span class="kw">SHOULD NOT</span> and <span class="kw">MAY</span> are to be interpreted as described in RFC 2119.</p>
 
   <h2 id="s1"><span class="no">§1</span>Purpose</h2>
@@ -227,7 +227,7 @@ my-vault/
   <div class="tw"><table>
     <tr><th>Key</th><th>Type</th><th>Written by</th><th>Purpose</th></tr>
     <tr><td>title</td><td>string</td><td>human, or derived from the filename</td><td>the name of the node</td></tr>
-    <tr><td>id</td><td>ULID string (26 chars, Crockford Base32)</td><td>system</td><td>stable identifier; survives renames; missing = W003 warning in 1.x, error from v2.0</td></tr>
+    <tr><td>id</td><td>ULID string (26 chars, Crockford Base32)</td><td>system</td><td>stable identifier; survives renames. Required (E018, E019) and unique among notes that are not superseded (E020): a new version keeps the id of the note it replaces</td></tr>
     <tr><td>updated</td><td>date <code>YYYY-MM-DD</code></td><td>human or system</td><td>last substantive change; drives staleness of the note</td></tr>
     <tr><td>tags</td><td>list of strings</td><td>human</td><td>taxonomy and filtering; every tag declared in the meta note</td></tr>
     <tr><td>question</td><td>string</td><td>human</td><td>optional, recommended — the single question this note answers (R1: atomicity); <span class="kw">MUST</span> end with <code>?</code>. Alias: <code>domanda</code>. Documentation-only in v1.2: the checker does not validate it.</td></tr>
@@ -242,6 +242,7 @@ my-vault/
     <li><code>summary</code> <span class="kw">MUST NOT</span> repeat the title and <span class="kw">MUST NOT</span> begin with "This note…" or its equivalent. It is written for a reader who has not opened the note.</li>
     <li><b>Aliases.</b> A vault <span class="kw">MAY</span> write any CORE key under an alias declared in its meta note. Recognised by default, so that vaults created before this version stay conformant: <code>mcp_entita → entities</code>, <code>mcp_relazioni → relations</code>, <code>mcp_collegamenti → links</code>, <code>mcp_rev → rev</code>, <code>aggiornato → updated</code>, <code>titolo → title</code>, <code>riassunto → summary</code>, <code>parole_chiave → keywords</code>; inside items, <code>nome → name</code>, <code>tipo → type</code>, <code>da → from</code>, <code>a → to</code>; and the Italian entity-type values (<code>persona azienda prodotto progetto strumento luogo documento evento</code>) map to the English ones. Checkers report by canonical name.</li>
     <li><code>entities</code> <span class="kw">SHOULD</span> list at most 12 items. A note that names more things than that is usually answering more than one question (R1); the checker reports the excess as a notice (I001), which never affects conformance. MOCs and the meta note are exempt: listing is their job.</li>
+    <li><code>question</code> MUST end with <code>?</code> (E021), <code>origin</code> MUST be <code>human</code>, <code>distilled</code> or <code>observed</code> (E022), <code>as_of</code> MUST be a date <code>YYYY-MM-DD</code> (E023) — each only when present. An <code>updated</code> that is not a date is a warning (W014).</li>
     <li>The canonical key order is <code>title · id · updated · [domain keys] · question · summary · keywords · entities · relations · links · rev · origin · as_of</code>. Tools <span class="kw">SHOULD</span> preserve it.</li>
     <li><b>The body is never touched by metadata operations.</b> Any process that rewrites frontmatter <span class="kw">MUST</span> leave the body byte-identical.</li>
   </ul>
@@ -366,7 +367,7 @@ Read the five fragments in order. ![[Coatings consolidation 2025]] …</pre>
     <tr><td>dossier.kind</td><td>string</td><td>what the dossier gathers around: a <b>free</b> word chosen by the owner or by the model</td></tr>
     <tr><td>dossier.criterion.description</td><td>string</td><td>the rule of membership in natural language, written so that it holds for notes that do not exist yet</td></tr>
     <tr><td>dossier.criterion.filters</td><td>map (optional)</td><td>machine filters, all of which must hold: <code>folders</code>, <code>types</code>, <code>entities</code>, <code>documents</code></td></tr>
-    <tr><td>dossier.origin</td><td>enum</td><td><code>document</code> (automatic, one per source document) · <code>model</code> (proposed by an automated process, approved by a person) · <code>owner</code> (made by a person). Not the note-level <code>origin</code> of §3.1: same key name, different values, read only inside the <code>dossier</code> map</td></tr>
+    <tr><td>dossier.basis</td><td>enum</td><td><code>document</code> (automatic, one per source document) · <code>model</code> (proposed by an automated process, approved by a person) · <code>owner</code> (made by a person). Called <code>origin</code> until 1.3; still read inside the <code>dossier</code> map, with a warning (W012), so that it is not confused with the note-level <code>origin</code> of §3.1</td></tr>
     <tr><td>members</td><td>list of note titles</td><td>the notes that answer the criterion, as last computed</td></tr>
     <tr><td>added · excluded</td><td>lists (optional)</td><td>notes a person added or took out by hand</td></tr>
     <tr><td>external_links</td><td>list of URLs (optional)</td><td>resources outside the vault</td></tr>
@@ -376,7 +377,7 @@ Read the five fragments in order. ![[Coatings consolidation 2025]] …</pre>
   <ul>
     <li><b>An exclusion is a decision.</b> No automated process may remove an entry from <code>excluded</code>, nor put an excluded note back in <code>fragments</code> or <code>links</code>. Only a person adds to <code>added</code>.</li>
     <li><b>New notes join, they do not rebuild.</b> When notes enter the vault, an automated process <span class="kw">SHOULD</span> add each to the dossiers whose criterion it answers and <span class="kw">SHOULD</span> propose a new dossier only for the notes no dossier gathers. A new dossier, a union or a split is a proposal for review (R8), with its reason.</li>
-    <li><b>The dossier of a source document is automatic</b> (<code>origin: document</code>): its members are the notes made from that document.</li>
+    <li><b>The dossier of a source document is automatic</b> (<code>basis: document</code>): its members are the notes made from that document.</li>
     <li>A dossier is a view (R5): when it disagrees with a note, the note wins.</li>
   </ul>
   <pre><span class="k">---</span>
@@ -388,7 +389,7 @@ dossier:
   criterion:
     description: Notes about Northline Foods as a customer — orders, offers, complaints, contacts.
     filters: {entities: [Northline Foods]}
-  origin: owner
+  basis: owner
 members: [Northline order 2026-03, Northline complaint — valve leak, Offer 2026-118]
 added: [Trade fair Bologna 2026]
 excluded: [Offer 2026-118]          <span class="k"># a person took it out: it stays out</span>
@@ -396,7 +397,7 @@ fragments: [Northline order 2026-03, Northline complaint — valve leak, Trade f
 links: [Northline order 2026-03, Northline complaint — valve leak, Trade fair Bologna 2026]
 members_rev: 3f9c1a0b77e2
 <span class="k">---</span></pre>
-  <p>Default aliases keep vaults written in Italian conformant unchanged: inside the <code>dossier</code> map <code>tipo</code> → <code>kind</code>, <code>criterio</code> → <code>criterion</code>, <code>descrizione</code> → <code>description</code>, <code>filtri</code> → <code>filters</code>, <code>origine</code> → <code>origin</code> (<code>cartelle tipi entita documenti</code> for the filters); at the top level <code>membri</code>, <code>aggiunte</code>, <code>esclusioni</code>, <code>link_esterni</code>; values <code>documento</code> → <code>document</code>, <code>modello</code> → <code>model</code>, <code>proprietario</code> → <code>owner</code>.</p>
+  <p>Default aliases keep vaults written in Italian conformant unchanged: inside the <code>dossier</code> map <code>tipo</code> → <code>kind</code>, <code>criterio</code> → <code>criterion</code>, <code>descrizione</code> → <code>description</code>, <code>filtri</code> → <code>filters</code>, <code>base</code> → <code>basis</code> (and <code>origine</code>, <code>origin</code>, deprecated) (<code>cartelle tipi entita documenti</code> for the filters); at the top level <code>membri</code>, <code>aggiunte</code>, <code>esclusioni</code>, <code>link_esterni</code>; values <code>documento</code> → <code>document</code>, <code>modello</code> → <code>model</code>, <code>proprietario</code> → <code>owner</code>.</p>
 
   <h2 id="s7"><span class="no">§7</span>Rules of the vault</h2>
   <p>A conforming vault obeys the following. R1–R5 are verifiable from files; R6–R7 are process rules the meta note commits to.</p>
@@ -435,26 +436,29 @@ members_rev: 3f9c1a0b77e2
   <p>Other hosts known to read the substrate: Logseq, Foam, Dendron, Zettlr, and Markdown editors with wikilink extensions.</p>
 
   <h2 id="s10"><span class="no">§10</span>Conformance</h2>
-  <p>A vault is <b>Mosaix 1.3 conformant</b> when a check over its files reports zero errors for:</p>
+  <p>A vault is <b>Mosaix 2.0 conformant</b> when a check over its files reports zero errors for:</p>
   <div class="tw"><table>
     <tr><th>Check</th><th>Rule</th></tr>
     <tr><td>frontmatter present</td><td>on every note outside <code>_inbox/</code>, <code>_private/</code> and declared payload folders · R2</td></tr>
-    <tr><td>core keys present</td><td><code>title</code>, <code>id</code> (warning W003 if absent), <code>updated</code>, <code>tags</code>, <code>summary</code>, <code>keywords</code>, <code>rev</code> (canonical or aliased) · R2</td></tr>
+    <tr><td>core keys present</td><td><code>title</code>, <code>id</code>, <code>updated</code>, <code>tags</code>, <code>summary</code>, <code>keywords</code>, <code>rev</code> (canonical or aliased) · R2</td></tr>
+    <tr><td>id valid and unique</td><td>a ULID on every note (E018, E019); no two notes that are not superseded share one (E020) · R2</td></tr>
+    <tr><td>optional keys well-formed</td><td><code>question</code> ends with <code>?</code>, <code>origin</code> in the three values, <code>as_of</code> a date — when present (E021–E023) · R2</td></tr>
+    <tr><td>closed vocabulary</td><td>every relation type is in the declared <code>relation_types</code> / <code>relation_vocabulary</code>, when one is declared (E024) · §5.4</td></tr>
     <tr><td>summary length</td><td>120–240 characters · R2</td></tr>
     <tr><td>keywords count</td><td>6–8 · R2</td></tr>
     <tr><td>entity coverage</td><td><code>entities</code> on ≥ 80% of notes; each <code>type</code> in the allowed set · R2</td></tr>
     <tr><td>links resolve</td><td>every wikilink and every <code>links</code> entry · R3</td></tr>
-    <tr><td>no orphans</td><td>every note has an incoming link · R3</td></tr>
+    <tr><td>no orphans</td><td>every note has an incoming link; superseded versions excepted · R3</td></tr>
     <tr><td>MOC present</td><td>at least one <code>type: moc</code> note · §3.4</td></tr>
     <tr><td>governance present</td><td>open-questions ledger and meta note exist · §5.3, §5.4</td></tr>
     <tr><td>documents well-formed</td><td>every <code>type: document</code> lists ≥ 2 <code>fragments</code>, all resolving · §6</td></tr>
     <tr><td>dossiers well-formed</td><td>every dossier carries <code>dossier.kind</code> and <code>dossier.criterion.description</code> (E016); no <code>excluded</code> note in its <code>fragments</code> or <code>links</code> (E017) · §6.1</td></tr>
   </table></div>
-  <p>and zero or more <b>warnings</b> for: missing or invalid <code>id</code> (W003, W004 — becomes an error in v2.0), domain keys not declared, <code>rev</code> older than the body (stale metadata, W008, only with <code>--check-rev</code>), an entity type neither built in nor declared (W009), a relation type outside the declared vocabulary (W002), a stale dossier (W010), a dossier <code>origin</code> outside the allowed values (W011). It also reports <b>notices</b>, which never affect conformance or the exit code: more than 12 <code>entities</code> on a note that is not a MOC (I001), notes without any reliability marker (I002), tags not declared in the taxonomy (I003); until 1.2.1 these three were warnings. A reference checker, <code>audit_reference.py</code>, accompanies this specification. It uses only the Python standard library and produces the table above. Its output is the conformance report.</p>
+  <p>and zero or more <b>warnings</b> for: domain keys not declared, <code>updated</code> not a date (W014), <code>rev</code> older than the body (stale metadata, W008, only with <code>--check-rev</code>), an entity type neither built in nor declared (W009), a stale dossier (W010), a dossier <code>basis</code> outside the allowed values (W011), a dossier that still writes <code>origin</code> (W012). It also reports <b>notices</b>, which never affect conformance or the exit code: more than 12 <code>entities</code> on a note that is not a MOC (I001), notes without any reliability marker (I002), tags not declared in the taxonomy (I003); until 1.2.1 these three were warnings. A reference checker, <code>audit_reference.py</code>, accompanies this specification. It uses only the Python standard library and produces the table above. Its output is the conformance report.</p>
 
   <h2 id="s11"><span class="no">§11</span>Versioning of this specification</h2>
   <p>Versions follow <code>MAJOR.MINOR.PATCH</code>. A MINOR version may add optional keys, note types or warnings; it never turns a conformant vault into a non-conformant one. A MAJOR version may. Vaults <span class="kw">SHOULD</span> state the version they target in their meta note (<code>mosaix: "1.3"</code>).</p>
-  <div class="note"><b>Shipped in 1.1.0:</b> a stable <code>id</code> key (ULID) so links survive renames — missing <code>id</code> is W003 in 1.x, error from v2.0. <b>Shipped in 1.2.0:</b> the optional keys <code>question</code> (the single question a note answers, alias <code>domanda</code>), <code>origin</code> (human · distilled · observed) and <code>as_of</code> (the date a fact was true), and the optional meta-note blocks <code>entity_registry</code> and <code>relation_vocabulary</code>. <b>Shipped in 1.3.0:</b> <a href="#s61">dossiers</a> — composed documents gathered by a saved criterion, with manual additions and exclusions no automated step undoes — and the reserved folder <code>_dossier/</code>. <b>1.3.1</b> is a patch: it aligns the text with the reference checker and changes no rule. <b>Under discussion for a future version:</b> a mandatory closed relation vocabulary; validation of <code>question</code>, <code>origin</code> and <code>as_of</code> when present.</div>
+  <div class="note"><b>Changed in 2.0.0</b> (<a href="https://github.com/mosaix-format/spec/blob/main/rfcs/0001-mosaix-2.0.md">RFC 0001</a>): <code>id</code> required and unique; <code>question</code>, <code>origin</code> and <code>as_of</code> validated when present; a declared relation vocabulary is closed; <code>dossier.origin</code> renamed <code>dossier.basis</code>. <b>A vault that declares 1.x keeps its 1.x verdict:</b> the checker follows the <code>mosaix:</code> value of the meta note, lists what 2.0 would report, and <code>--target=2.0</code> shows it in full. <code>python mosaix_migrate.py vault --to 2.0</code> does most of the move. Earlier: <code>id</code> (1.1.0); <code>question</code>, <code>origin</code>, <code>as_of</code>, <code>entity_registry</code>, <code>relation_vocabulary</code> (1.2.0); <a href="#s61">dossiers</a> (1.3.0).</div>
 
   <h2 id="s12"><span class="no">§12</span>Provenance</h2>
   <p>The format was extracted from three vaults in production use (code documentation, industrial market intelligence, education marketing), by measuring which conventions each had invented and keeping the intersection that a machine could rely on. Those vaults used Italian key names; they are kept as default aliases so that they remain conformant unchanged. The two-axis reliability model, the open-questions ledger and the supersede-don't-delete rule come from the practice of working with several sources of different dates. The composed-document type comes from the observation that a vault of good atomic notes is unreadable by the people who need it most.</p>
@@ -486,7 +490,7 @@ domain_keys:                            <span class="k"># §3.3, with allowed va
 aliases:                                <span class="k"># CORE keys in the vault's language</span>
   aggiornato: updated
 entity_types: [department, regulation]  <span class="k"># added to the eight of §3.1</span>
-relation_types: [owns, supplies, competes with, depends on]   <span class="k"># optional; closed vocabulary if given</span>
+relation_types: [owns, supplies, competes with, depends on]   <span class="k"># optional; closed if given (E024)</span>
 entity_registry:                        <span class="k"># optional, 1.2: aliases accepted as entity types</span>
   department: {aliases: [dipartimento, reparto]}
 relation_vocabulary:                    <span class="k"># optional, 1.2: replaces relation_types when present</span>
@@ -604,7 +608,7 @@ python audit_reference.py path/to/vault --verbose            <span class="k"># e
 python audit_reference.py path/to/vault --json               <span class="k"># machine-readable report</span>
 python audit_reference.py path/to/vault --exclude=exports/   <span class="k"># skip payload folders (comma-separated prefixes)</span>
 python audit_reference.py path/to/vault --check-rev          <span class="k"># also flag rev that no longer matches the body (hint only)</span></pre>
-  <pre>Mosaix 1.3 audit — path/to/vault
+  <pre>Mosaix 2.0 audit — path/to/vault (declares 2.0)
 notes: 141  errors: 0  warnings: 12  info: 30
 CONFORMANT</pre>
   <p>The checker recognises the default aliases (<code>aggiornato</code>, <code>titolo</code>, <code>riassunto</code>, <code>parole_chiave</code>), reads the taxonomy from any note in <code>_meta/</code> (or a note named <code>Conventions</code>, <code>Indice tag</code>, <code>Tag index</code>, <code>README</code>, <code>CLAUDE</code>), and treats <code>Home</code>, <code>00-Index</code>, <code>Index</code> or any note containing "moc" as maps of content.</p>
@@ -618,7 +622,7 @@ jobs:
     permissions: { contents: read, pull-requests: write }
     steps:
       - uses: actions/checkout@v4
-      - uses: mosaix-format/spec@v1.3.1
+      - uses: mosaix-format/spec@v2.0.0
         with: { vault: ., exclude: "exports/" }</pre>
   <p>The action posts the conformance report as a comment on every pull request and fails the check if the vault is not conformant. Display the badge <code>https://mosaixformat.org/badge.svg</code> only when this check is green.</p>
 
@@ -637,7 +641,7 @@ jobs:
   <p>Everything here is stdlib-only Python 3.10+, no dependencies, no network. The checker is the foundation; the tools below build on it.</p>
 
   <h4>Machine-readable spec</h4>
-  <p><code>spec.yaml</code> encodes every CORE key, rule (R1–R7), recommendation (R8), alias, conformance error (E001–E017), warning (W002–W011) and notice (I001–I003) in one parseable file. The checker loads conformance messages from it; skills and external tools can validate against it without parsing the Markdown specification.</p>
+  <p><code>spec.yaml</code> encodes every CORE key, rule (R1–R7), recommendation (R8), alias, conformance error (E001–E024), warning (W002–W014) and notice (I001–I004) in one parseable file. The checker loads conformance messages from it; skills and external tools can validate against it without parsing the Markdown specification.</p>
 
   <h4>Conformance test corpus</h4>
   <p><code>tests/conformance/</code> contains 48 test cases — <code>valid/</code>, <code>invalid/</code>, <code>warnings/</code> and <code>edge-cases/</code> — each with the expected checker output in <code>expected.json</code>. A runner (<code>run_conformance.py</code>) executes the checker on every case and exits 0 when all pass.</p>
@@ -763,8 +767,13 @@ rev:
     <tr><td>dossier without `dossier.kind`</td><td>a dossier lacks its kind or its criterion (E016)</td><td>write the kind and one sentence that says which notes belong</td></tr>
     <tr><td>dossier lists excluded note `X`</td><td>an exclusion was undone (E017)</td><td>remove <code>X</code> from <code>fragments</code> and <code>links</code>; only a person edits <code>excluded</code></td></tr>
     <tr><td><em>warning</em> stale dossier</td><td><code>fragments</code> ≠ members + added − excluded (W010)</td><td>recompute the fragments from the lists</td></tr>
-    <tr><td><em>warning</em> missing `id`</td><td>no ULID id on the note (W003); becomes an error in v2.0</td><td>add a valid ULID (26 chars, Crockford Base32) generated at creation time</td></tr>
-    <tr><td><em>warning</em> invalid `id`</td><td>id present but not a valid ULID (W004)</td><td>replace with a correctly generated ULID</td></tr>
+    <tr><td>missing `id`</td><td>no ULID id on the note (E018; W003 in a 1.x vault)</td><td>add a valid ULID (26 chars, Crockford Base32) generated at creation time, or run <code>mosaix_migrate.py --to 2.0</code></td></tr>
+    <tr><td>invalid `id`</td><td>id present but not a valid ULID (E019; W004 in a 1.x vault)</td><td>replace with a correctly generated ULID</td></tr>
+    <tr><td>duplicate `id`</td><td>two current notes share an id (E020), usually a copied note</td><td>give the copy a new ULID; the migrator does it and lists the links to check</td></tr>
+    <tr><td>question does not end with `?`</td><td>E021</td><td>rephrase as a question, or drop the key</td></tr>
+    <tr><td>origin / as_of malformed</td><td><code>origin</code> outside human · distilled · observed (E022), <code>as_of</code> not a date (E023)</td><td>fix the value, or drop the key</td></tr>
+    <tr><td>relation type not in the declared vocabulary</td><td>E024 (W002 in a 1.x vault)</td><td>use a declared type, or declare it in the meta note</td></tr>
+    <tr><td><em>warning</em> dossier key `origin` is deprecated</td><td>W012</td><td>write <code>basis</code></td></tr>
     <tr><td><em>notice</em> tag #x not declared</td><td>tag missing from the taxonomy</td><td>add it to the meta note in the same change</td></tr>
     <tr><td><em>notice</em> 14 entities (&gt;12)</td><td>more named things than one question usually has</td><td>split the note (R1), or keep it and accept the notice</td></tr>
     <tr><td><em>warning</em> rev may be stale</td><td>body changed after the keys</td><td>recompute the keys (propose on a branch — R8 recommendation)</td></tr>
@@ -828,8 +837,8 @@ npx degit mosaix-format/spec/skill/mosaix-audit ~/.claude/skills/mosaix-audit</p
 
   <h2 id="license"><span class="no">REFERENCE</span>License and citation</h2>
   <p>The specification and the reference checker are licensed under <a href="https://creativecommons.org/licenses/by-sa/4.0/" style="text-decoration:underline">CC BY-SA 4.0</a>. Credit "Mosaix Format, Andrea Fiorino". The names "Mosaix" and "SLIM", the tooling that produces, enriches, searches or composes vaults, and any vault content are not covered by this license. Conformance claims ("Mosaix 1.0 conformant") are permitted only for vaults that pass the checks in §10.</p>
-  <pre>Fiorino, A. (2026). Mosaix Format — Specification v1.3.0.
-https://mosaixformat.org — source: mosaix-format/spec@v1.3.0</pre>
+  <pre>Fiorino, A. (2026). Mosaix Format — Specification v2.0.0.
+https://mosaixformat.org — source: mosaix-format/spec@v2.0.0</pre>
   <p>Cite the tagged version, not the page: the tag is immutable, the page follows the latest MINOR. A DOI for each tagged release is planned (see <a href="index.html#next" style="text-decoration:underline">What's next</a>); until then the git tag is the stable reference.</p>
 </article>
 </div>

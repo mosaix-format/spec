@@ -6,12 +6,12 @@
 
 Every note is a tile that stands on its own. The picture exists only in the whole.
 
-- Specification (normative, English): [`Mosaix-Format-v1.3.en.md`](Mosaix-Format-v1.3.en.md)
-- Specifica (italiano): [`Mosaix-Format-v1.3.it.md`](Mosaix-Format-v1.3.it.md)
+- Specification (normative, English): [`Mosaix-Format-v1.3.en.md`](Mosaix-Format-v1.3.en.md) — draft of the next major: [`Mosaix-Format-v2.0.en.md`](Mosaix-Format-v2.0.en.md) ([RFC 0001](rfcs/0001-mosaix-2.0.md))
+- Specifica (italiano): [`Mosaix-Format-v1.3.it.md`](Mosaix-Format-v1.3.it.md) — bozza 2.0: [`Mosaix-Format-v2.0.it.md`](Mosaix-Format-v2.0.it.md)
 - Machine-readable spec: [`spec.yaml`](spec.yaml) — every CORE key, rule, conformance check and alias in one parseable file
 - Reference conformance checker: [`audit_reference.py`](audit_reference.py) — Python 3.10+, standard library only, read-only, offline
-- Conformance test corpus: [`tests/conformance/`](tests/conformance/) — 48 test cases with expected results and a runner
-- Reference MCP server: [`mosaix_mcp/`](mosaix_mcp/) — stdlib-only, JSON-RPC 2.0 over stdio, 6 core tools + 5 extensions
+- Conformance test corpus: [`tests/conformance/`](tests/conformance/) — 51 test cases with expected results and a runner
+- Reference MCP server: [`mosaix_mcp/`](mosaix_mcp/) — stdlib-only, JSON-RPC 2.0 over stdio, 6 core tools + 8 extensions
 - Vault scaffolding: [`mosaix_init.py`](mosaix_init.py) — create a new vault with the standard structure
 - Vault migration: [`mosaix_migrate.py`](mosaix_migrate.py) — bring existing Markdown vaults toward Mosaix conformance
 - Example vault (the specification itself, as a conformant vault): [`example-vault/`](example-vault/)
@@ -34,8 +34,8 @@ Mosaix-Format-v1.3.en.md   the specification (normative)
 Mosaix-Format-v1.3.it.md   courtesy translation
 spec.yaml                  machine-readable spec: keys, rules, conformance checks, aliases
 audit_reference.py         reference checker, stdlib only
-tests/conformance/         48 test cases + runner for the checker
-mosaix_mcp/                reference MCP server (6 core tools + 5 extensions, stdlib only)
+tests/conformance/         51 test cases + runner for the checker
+mosaix_mcp/                reference MCP server (6 core tools + 8 extensions, stdlib only)
 mosaix_init.py             scaffold a new vault
 mosaix_migrate.py          migrate an existing Markdown vault toward conformance
 action.yml                 GitHub Action wrapping the checker
@@ -58,7 +58,7 @@ python audit_reference.py /path/to/vault --verbose --exclude=exports/
 python audit_reference.py /path/to/vault --json > report.json
 ```
 
-Exit code 0 means conformant. Errors and warnings map to §10 of the specification. The checker reads the vault from disk, writes nothing and opens no network connection.
+Exit code 0 means conformant. Errors and warnings map to §10 of the specification. The checker validates against the version the vault declares in its meta note (`mosaix: "1.3"` → 1.x rules, and it lists what 2.0 would report); `--target=2.0` checks a 1.x vault against the 2.0 draft. The checker reads the vault from disk, writes nothing and opens no network connection.
 
 ## Start a new vault
 
@@ -74,6 +74,8 @@ Creates the standard directory structure (`_meta/`, `_synthesis/`, `_inbox/`), a
 ```
 python mosaix_migrate.py /path/to/existing/vault --dry-run
 python mosaix_migrate.py /path/to/existing/vault --git-dates
+python mosaix_migrate.py /path/to/vault --to 2.0            # dry run: what moving to 2.0 changes
+python mosaix_migrate.py /path/to/vault --to 2.0 --apply
 ```
 
 Reads every `.md` file, preserves existing frontmatter, and adds the missing CORE keys with best-effort inference (title from H1, summary from body, keywords from term frequency, tags from Obsidian `#tags`, links from wikilinks, rev from body hash). The body is never modified. Every migrated note gets `reliability: to-confirm`. Use `--dry-run` to preview without writing. Use `--git-dates` to pull `updated` from `git log` instead of filesystem mtime.
@@ -84,7 +86,7 @@ Reads every `.md` file, preserves existing frontmatter, and adds the missing COR
 python -m mosaix_mcp /path/to/vault
 ```
 
-A minimal MCP server (JSON-RPC 2.0 over stdio, stdlib-only Python) that exposes six core tools — `read_note`, `search`, `list_notes`, `write_note`, `move_note`, `delete_note` — plus five implementation extensions: `switch_vault`, `reindex`, `compose`, `check`, `history`. The core six are the portable contract, defined in [`MCP-TOOL-SURFACE.md`](MCP-TOOL-SURFACE.md); the extensions are documented there too, in their own section. Writes validate against §10 before persisting. No external dependencies, no vector DB, no network — the "SQLite" of Mosaix, not the "PostgreSQL".
+A minimal MCP server (JSON-RPC 2.0 over stdio, stdlib-only Python) that exposes six core tools — `read_note`, `search`, `list_notes`, `write_note`, `move_note`, `delete_note` — plus eight implementation extensions: `switch_vault`, `reindex`, `compose`, `check`, `history`, `list_dossiers`, `read_dossier`, `update_dossier`. The core six are the portable contract, defined in [`MCP-TOOL-SURFACE.md`](MCP-TOOL-SURFACE.md); the extensions are documented there too, in their own section. Writes validate against §10 before persisting. No external dependencies, no vector DB, no network — the "SQLite" of Mosaix, not the "PostgreSQL".
 
 ## Status
 
