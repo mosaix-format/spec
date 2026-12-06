@@ -1,4 +1,4 @@
-# GitHub repository topics — set by hand in Settings → About → Topics (max 20)
+# GitHub repository topics — as set in Settings → About → Topics on 2026-12-06 (max 20)
 markdown
 frontmatter
 yaml
@@ -18,4 +18,4 @@ model-context-protocol
 sqlite
 query-engine
 python
-linter
+agents
