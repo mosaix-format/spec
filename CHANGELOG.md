@@ -1,5 +1,9 @@
 # Changelog — Mosaix Format
 
+## Unreleased
+
+- **Citation metadata for a DOI:** `zenodo.json` renamed `.zenodo.json` (the name Zenodo's GitHub integration reads) and brought to 2.1.0; `CITATION.cff` at 2.1.0; README version badge and Citing at 2.1.0. `ZENODO-UPLOAD-INSTRUCTIONS.md` rewritten for the GitHub integration: once the repository is enabled on Zenodo, every release gets a DOI.
+
 ## 2.1.0 — 2026-12-06 (queryable vault, RFC 0002)
 
 `mosaix-format` 2.1.0 on PyPI and `mosaix-mcp` 2.1.0 add the query engine. Nothing in the 2.0 checker changes: a vault keeps its verdict. Specification: `Mosaix-Format-v2.1.en.md` (normative) and `.it.md` (MINOR, GOVERNANCE §1): §4.1 query model, `criterion.filters` as a query, the note-to-note relation form. `spec.yaml` (`query_model`), the site and `llms-full.txt` are at 2.1.

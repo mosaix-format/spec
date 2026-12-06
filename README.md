@@ -1,6 +1,6 @@
 # Mosaix Format
 
-[![License: CC BY-SA 4.0](https://img.shields.io/badge/License-CC_BY--SA_4.0-lightgrey.svg)](LICENSE.md) [![Version](https://img.shields.io/badge/version-v1.3.1-blue.svg)](CHANGELOG.md) ![Mosaix 1.3 conformant](https://mosaixformat.org/badge.svg)
+[![License: CC BY-SA 4.0](https://img.shields.io/badge/License-CC_BY--SA_4.0-lightgrey.svg)](LICENSE.md) [![Version](https://img.shields.io/badge/version-v2.1.0-blue.svg)](CHANGELOG.md) ![Mosaix 1.3 conformant](https://mosaixformat.org/badge.svg)
 
 **A file-level format for knowledge vaults made of atomic, self-describing notes — retrievable one at a time by machines, readable as composed documents by people.**
 
@@ -203,6 +203,6 @@ Open an issue with a concrete case, then a pull request against the English file
 
 ## Citing
 
-> Fiorino, A. (2026). *Mosaix Format — Specification v1.3.1*. https://mosaixformat.org — source: `mosaix-format/spec@v1.3.1`
+> Fiorino, A. (2026). *Mosaix Format — Specification v2.1.0*. https://mosaixformat.org — source: `mosaix-format/spec`
 
-Cite the tag, not the branch: tags are immutable.
+Cite the tag, not the branch: tags are immutable. Citation metadata is in [`CITATION.cff`](CITATION.cff) (GitHub's "Cite this repository") and [`.zenodo.json`](.zenodo.json): each GitHub release is archived on Zenodo with its own DOI once the repository is enabled there ([`ZENODO-UPLOAD-INSTRUCTIONS.md`](ZENODO-UPLOAD-INSTRUCTIONS.md)).
