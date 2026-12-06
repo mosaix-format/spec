@@ -1,6 +1,6 @@
 # RFC 0002 — The queryable vault
 
-- **Status:** draft (GOVERNANCE §2). Q1 decided 2026-12-06; increment 1 implemented (§9)
+- **Status:** accepted and released in spec 2.1.0 (2026-12-06). Q1 and Q5 decided 2026-12-06; all increments implemented (§9)
 - **Author:** Andrea Fiorino
 - **Opened:** 2026-12-06
 - **Target:** Mosaix Format 2.1.0 (MINOR) for the data model and filter semantics; tooling in `mosaix-format` (PyPI) and `mosaix_mcp`
@@ -132,7 +132,7 @@ Today `_audit.py` is vendored in three places and must be re-copied by hand. The
 1. **Done (2026-12-06).** Data model + filter engine (scan path) in the library (`mosaix-py/src/mosaix/query/`), corpus (`tests/query/`, 28 cases + 3 rejected), CLI `query` / `triples` / `entities`, MCP `query` / `triples` / `entities`. The MCP server finds the engine in the installed package or, in a clone, in `mosaix-py/src`.
 2. **Done (2026-12-06).** SQLite index with incremental refresh (size+mtime, then sha1; only changed files are parsed), FTS5 with BM25 (title ×4, summary and keywords ×2); `Vault(path, index=True)`, `.sql()`, `.search()`; CLI `index`, `sql`, `search`; MCP `--index` and `--allow-sql` (adds the `sql` tool). The index directory carries its own `.gitignore`. Measured on a synthetic 2,000-note vault: full scan 0.3 s, cold index 0.7 s, warm refresh 0.25 s, search 5 ms. At this size the index buys SQL and ranked search, not load time: building the records dominates, not parsing. Filters are still evaluated on the records, so the corpus passes unchanged against the index (tested).
 3. **Done (2026-12-06).** Graph: `triples` (increment 1) and `neighbours` (library, CLI `mosaix neighbours`, MCP).
-4. **Done (2026-12-06).** Dossier `recompute`: library `Vault.dossier_members()` (computed vs stored, `missing`, `extra`), MCP `update_dossier(recompute=true)` (never touches `added`/`excluded`). Spec 2.1 text (it/en) as a draft: `Mosaix-Format-v2.1.{en,it}.md`, with the query model as §4.1 (not a new §12, so the numbering of §12 Provenance, cited by the example vault and the site, stays). `spec.yaml` and the site stay at 2.0 until 2.1 is released: the site publishes them as they are on `main`. Not yet: the checker info code for dossiers out of sync (needs the engine inside the single-file checker), the site.
+4. **Done (2026-12-06).** Dossier `recompute`: library `Vault.dossier_members()` (computed vs stored, `missing`, `extra`), MCP `update_dossier(recompute=true)` (never touches `added`/`excluded`). Spec 2.1 text (it/en): `Mosaix-Format-v2.1.{en,it}.md`, with the query model as §4.1 (not a new §12, so the numbering of §12 Provenance, cited by the example vault and the site, stays). Released 2026-12-06 as spec 2.1.0, with `spec.yaml` (`query_model`) and the site. Not yet: the checker info code for dossiers out of sync (needs the engine inside the single-file checker).
 5. (Later RFC) embeddings table; query-driven proposals for bulk edits under R8.
 
 ## 10. Open questions

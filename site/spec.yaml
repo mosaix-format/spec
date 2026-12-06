@@ -1,20 +1,20 @@
 # Mosaix Format — machine-readable specification
-# Version: 2.0.0  |  Updated: 2026-12-05
+# Version: 2.1.0  |  Updated: 2026-12-06
 #
 # Purpose: single source of truth for rules, keys, and constraints.
 # Future use: the checker (audit_reference.py) will load rules from here
 # instead of having them hardcoded; Claude skills will be validated against
 # this file. For now it is read-only reference data.
 #
-# Authoritative source: Mosaix-Format-v2.0.en.md
+# Authoritative source: Mosaix-Format-v2.1.en.md
 # License: CC BY-SA 4.0
 
 spec:
   name: Mosaix Format
-  version: "2.0.0"
+  version: "2.1.0"
   status: published
   updated: "2026-12-06"
-  authority: Mosaix-Format-v2.0.en.md
+  authority: Mosaix-Format-v2.1.en.md
 
 # ─────────────────────────────────────────────
 # §3.1  CORE frontmatter keys
@@ -115,6 +115,10 @@ core_keys:
       type_must_be_declared: >
         If `relation_types` is declared in the meta note, every relation type
         must be from that vocabulary; otherwise any phrase is accepted.
+    note_to_note_form:
+      since: "2.1"
+      shape: "{target: string, type: string}"
+      meaning: "from = this note, to = the target note; the target counts as a link. Tools SHOULD write the full form."
 
   - key: links
     type: list[string]
@@ -363,7 +367,7 @@ dossier:
     kind: {type: string, required: true, description: "free word: what the dossier gathers around"}
     criterion:
       description: {type: string, required: true, description: "rule of membership in natural language"}
-      filters: {type: map, required: false, keys: [folders, types, entities, documents]}
+      filters: {type: map, required: false, is_query: true, since_2_1: "any query key of §4.1", keys: [folders, types, entities, documents]}
     basis: {type: enum, values: [document, model, owner], required: false, formerly: origin, deprecated_alias: origin}
   list_keys:
     members: "notes that answer the criterion, as last computed"
@@ -377,6 +381,47 @@ dossier:
           cartelle: folders, tipi: types, entita: entities, documenti: documents}
     top_level: {membri: members, aggiunte: added, esclusioni: excluded, link_esterni: external_links}
     basis_values: {documento: document, catalogo: document, modello: model, proprietario: owner, titolare: owner}
+
+# ─────────────────────────────────────────────
+# §4.1  Query model (2.1, RFC 0002)
+# ─────────────────────────────────────────────
+# What a query means. How it is evaluated (scan, index, database) is out of scope.
+
+query_model:
+  introduced: "2.1.0"
+  relations:
+    notes: [id, path, title, type, status, updated, as_of, origin, question, summary, keywords, tags, rev, rev_ok, superseded, "any frontmatter key"]
+    tags: "note, tag (a hierarchical tag also yields its prefixes)"
+    entities: "note, name, type"
+    relations: "note, from, type, to"
+    links: "source note, target note"
+  entity_identity: "by name across the vault, case-insensitive, surrounding spaces ignored"
+  superseded: "left out unless include_superseded is true"
+  combine: "every key present must hold (AND); values listed under one key are alternatives (OR)"
+  keys:
+    types: "type is one of the values"
+    tags: "carries one of the tags, or a tag under it"
+    folders: "under one of the folders"
+    paths: "named by path, file name or id"
+    entities: "names one of the entities"
+    entity_types: "names an entity of one of the types"
+    documents: "names one of the source documents (an entity of type document)"
+    relations: "carries a relation matching one of the patterns {from?, type?, to?}"
+    links_to: "links one of the notes"
+    linked_from: "is linked by one of the notes"
+    where: "{column: value} or {column: {op: value}}"
+    text: "every word appears in title, summary, question, keywords or body"
+    stale: "rev does (true) or does not (false) differ from the body"
+    include_superseded: "also superseded notes"
+  operators: ["=", "!=", "<", "<=", ">", ">=", in, exists, contains]
+  comparison:
+    equality: case-insensitive
+    dates: "YYYY-MM-DD strings; a non-date never satisfies a date comparison"
+    numbers: numeric
+    lists: "a list column matches if any value does"
+  unknown_key_or_operator: error
+  graph: [triples, neighbourhood]
+  corpus: tests/query/cases.json
 
 # ─────────────────────────────────────────────
 # §3.2  Reliability axes
