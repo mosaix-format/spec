@@ -251,3 +251,26 @@ class Vault:
         crit = d.get("criterion") if isinstance(d.get("criterion"), dict) else {}
         filters = crit.get("filters") if isinstance(crit.get("filters"), dict) else {}
         return canonical(filters)
+
+    def dossier_members(self, path: str) -> dict:
+        """The members a dossier's criterion selects now, against those it stores (§6.1).
+
+        `computed`: notes matching `criterion.filters` (the dossier itself and superseded notes
+        left out), as note names. `missing`: computed but not in `members`. `extra`: in `members`
+        but no longer matching. `added` and `excluded` are a person's choices and are reported,
+        never changed."""
+        rel = self.data.resolve(path)
+        if rel is None:
+            raise KeyError(f"note not found: {path!r}")
+        query = self.dossier_query(rel)
+        if not query:
+            raise QueryError(f"{rel}: the criterion has no filters, so its members cannot be computed")
+        fm = self.data.records[rel].frontmatter
+        names = lambda k: [str(x).strip() for x in (fm.get(k) or []) if str(x).strip()] \
+            if isinstance(fm.get(k), list) else ([str(fm[k]).strip()] if fm.get(k) else [])
+        computed = [r.stem for r in self.records(query) if r.path != rel]
+        stored = names("members")
+        return {"dossier": rel, "query": query, "computed": computed, "stored": stored,
+                "missing": [x for x in computed if x not in stored],
+                "extra": [x for x in stored if x not in computed],
+                "added": names("added"), "excluded": names("excluded")}

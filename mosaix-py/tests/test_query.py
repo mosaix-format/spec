@@ -125,3 +125,10 @@ def test_neighbours_bakery_relations():
     r = v.neighbours("Forno Vialetto", via=["relations"], types=["supplies"])
     assert sorted(x["name"] for x in r["results"]) == ["Biolievito Kraus", "Latteria Voss", "Mulino Cerrina"]
     assert {x["kind"] for x in r["results"]} == {"note"}   # each supplier has its own note
+
+
+def test_dossier_members_against_the_criterion():
+    d = _vault("vault").dossier_members("Cliente — Northline Foods")
+    assert d["computed"] == ["Northline Foods", "Prezzo valvola 2026"]
+    assert d["missing"] == [] and d["extra"] == []
+    assert d["query"] == {"entities": ["Northline Foods"], "types": ["decision", "cliente"]}

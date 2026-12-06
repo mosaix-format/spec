@@ -9,6 +9,7 @@ Tooling only so far; the spec text (2.1, MINOR) follows when the RFC is accepted
 - **Note-to-note relations** `{target, type}` (RFC 0002 Q5) are read with `from` = the note itself; their target counts as a link. `mosaix_migrate.py <vault> --relations [--apply]` rewrites them to `{from: <title>, type, to}` (also a step of `--to 2.0`).
 - **MCP server:** `query`, `triples`, `entities` (rows, never bodies), using the library's engine.
 - **Graph:** `neighbours` (library, CLI `mosaix neighbours`, MCP): notes and entities within 1–3 hops of a note or an entity, over relations, mentions and links, with the path that reached each.
+- **Dossiers:** `Vault.dossier_members()` compares the members a criterion selects now with the stored ones; MCP `update_dossier(recompute=true)` sets `members` from `criterion.filters`, leaving `added` and `excluded` alone.
 - **Index** `.mosaix/index.sqlite` (a cache, self-ignored by git): incremental refresh, tables for notes, tags, keywords, fields, entities, relations, links, and FTS5. Library `Vault(path, index=True)`, `.sql()` (read-only), `.search()` (BM25, optionally inside a query). CLI `mosaix index [--rebuild]`, `mosaix sql`, `mosaix search [--in QUERY]`. MCP server `--index`, and `--allow-sql` for a read-only `sql` tool.
 - **Query corpus** `tests/query/`: 28 cases (24 also written in the one-line syntax) and 3 rejected queries.
 

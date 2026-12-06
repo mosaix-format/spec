@@ -220,6 +220,9 @@ TOOLS = [
                 "unexclude": {"type": "array", "items": {"type": "string"},
                               "description": "Only on a person's explicit request: undo exclusions"},
                 "remove_added": {"type": "array", "items": {"type": "string"}, "description": "Undo manual additions"},
+                "recompute": {"type": "boolean", "default": False,
+                              "description": "Set members to the notes matching criterion.filters now (RFC 0002). "
+                                             "Never touches added or excluded."},
                 "criterion": {"type": "string", "description": "Optional: new criterion description"},
                 "basis": {"type": "string", "enum": ["document", "model", "owner"]},
                 "supersede": {"type": "boolean", "description": "Keep the previous version (default true)"},
@@ -584,7 +587,7 @@ def _call_tool(name: str, args: dict, state: _ServerState) -> dict:
                 args["path"], add=args.get("add"), exclude=args.get("exclude"), members=args.get("members"),
                 unexclude=args.get("unexclude"), remove_added=args.get("remove_added"),
                 criterion=args.get("criterion"), basis=args.get("basis"),
-                supersede=bool(args.get("supersede", True)))
+                supersede=bool(args.get("supersede", True)), recompute=bool(args.get("recompute", False)))
         elif name == "check":
             index = state.require_index()
             result = index.check(args.get("path"), target=args.get("target"))

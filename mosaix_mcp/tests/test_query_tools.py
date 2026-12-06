@@ -61,3 +61,25 @@ def test_sql_only_with_allow_sql(tmp_path):
 def test_neighbours_tool():
     r = _call("neighbours", {"start": "Acme Valves", "via": ["relations"]})
     assert [x["name"] for x in r["results"]] == ["Northline Foods"]
+
+
+def test_update_dossier_recompute(tmp_path):
+    import shutil
+    from mosaix_mcp.vault import VaultIndex, parse_frontmatter
+    dst = tmp_path / "v"
+    shutil.copytree(VAULT, dst)
+    p = dst / "decisioni" / "Consegna diretta.md"
+    p.write_text(p.read_text(encoding="utf-8").replace(
+        "  - {name: Acme Valves, type: company}", "  - {name: Acme Valves, type: company}\n  - {name: Northline Foods, type: company}"),
+        encoding="utf-8")
+    dossier = dst / "_dossier" / "cliente" / "Cliente — Northline Foods.md"
+    dossier.write_text(dossier.read_text(encoding="utf-8").replace(
+        "links: [Northline Foods, Prezzo valvola 2026]", "esclusioni: [Prezzo valvola 2026]\nlinks: [Northline Foods, Prezzo valvola 2026]"),
+        encoding="utf-8")
+    r = VaultIndex(dst).update_dossier("Cliente — Northline Foods", recompute=True)
+    fm, _ = parse_frontmatter(dossier.read_text(encoding="utf-8"))
+    assert fm["members"] == ["Northline Foods", "Consegna diretta", "Prezzo valvola 2026"]   # path order
+    assert fm["excluded"] == ["Prezzo valvola 2026"]               # a person's decision stays
+    assert r["fragments"] == ["Northline Foods", "Consegna diretta"]
+    with pytest.raises(ValueError):
+        VaultIndex(dst).update_dossier("Cliente — Northline Foods", recompute=True, members=["Home"])
