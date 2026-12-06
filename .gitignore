@@ -49,3 +49,9 @@ example-vault/vault/_sintesi/
 site/fonts/IBMPlexSans-400.woff2
 site/fonts/IBMPlexSans-500.woff2
 site/fonts/IBMPlexSans-600.woff2
+
+# Python build output
+mosaix-py/dist/
+mosaix-py/build/
+*.egg-info/
+__pycache__/

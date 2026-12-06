@@ -1,8 +1,8 @@
 # Changelog — Mosaix Format
 
-## Unreleased — queryable vault (RFC 0002, draft)
+## Library and MCP server 2.1.0 — 2026-12-06 (queryable vault, RFC 0002); spec 2.1 still a draft
 
-Spec text: draft `Mosaix-Format-v2.1.en.md` / `.it.md` (MINOR): §4.1 query model, `criterion.filters` as a query, the note-to-note relation form. `spec.yaml` and the site follow at release.
+`mosaix-format` 2.1.0 on PyPI and `mosaix-mcp` 2.1.0 add the query engine. Nothing in the 2.0 checker changes: a vault keeps its verdict. Spec text: draft `Mosaix-Format-v2.1.en.md` / `.it.md` (MINOR): §4.1 query model, `criterion.filters` as a query, the note-to-note relation form. `spec.yaml` and the site follow at release.
 
 - **RFC 0002** (`rfcs/0002-queryable-vault.md`): data model (notes, tags, entities, relations, links), JSON filter semantics, index as a disposable cache, surfaces.
 - **Library:** `mosaix.Vault` with `query`, `records`, `count`, `triples`, `entities`, `dossier_query`; one-line syntax (`mosaix.query.parse`). Reads with the reference checker's parser, so it sees what the checker sees. CLI `mosaix query`, `triples`, `entities`.
@@ -11,6 +11,7 @@ Spec text: draft `Mosaix-Format-v2.1.en.md` / `.it.md` (MINOR): §4.1 query mode
 - **Graph:** `neighbours` (library, CLI `mosaix neighbours`, MCP): notes and entities within 1–3 hops of a note or an entity, over relations, mentions and links, with the path that reached each.
 - **Dossiers:** `Vault.dossier_members()` compares the members a criterion selects now with the stored ones; MCP `update_dossier(recompute=true)` sets `members` from `criterion.filters`, leaving `added` and `excluded` alone.
 - **Index** `.mosaix/index.sqlite` (a cache, self-ignored by git): incremental refresh, tables for notes, tags, keywords, fields, entities, relations, links, and FTS5. Library `Vault(path, index=True)`, `.sql()` (read-only), `.search()` (BM25, optionally inside a query). CLI `mosaix index [--rebuild]`, `mosaix sql`, `mosaix search [--in QUERY]`. MCP server `--index`, and `--allow-sql` for a read-only `sql` tool.
+- **Packaging:** build output (`mosaix-py/dist/`, `*.egg-info`) no longer committed; the PyPI workflow builds from source.
 - **Query corpus** `tests/query/`: 28 cases (24 also written in the one-line syntax) and 3 rejected queries.
 
 ## 2.0.0 — 2026-12-06
