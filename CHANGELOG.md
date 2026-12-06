@@ -13,7 +13,7 @@ Spec text: draft `Mosaix-Format-v2.1.en.md` / `.it.md` (MINOR): §4.1 query mode
 - **Index** `.mosaix/index.sqlite` (a cache, self-ignored by git): incremental refresh, tables for notes, tags, keywords, fields, entities, relations, links, and FTS5. Library `Vault(path, index=True)`, `.sql()` (read-only), `.search()` (BM25, optionally inside a query). CLI `mosaix index [--rebuild]`, `mosaix sql`, `mosaix search [--in QUERY]`. MCP server `--index`, and `--allow-sql` for a read-only `sql` tool.
 - **Query corpus** `tests/query/`: 28 cases (24 also written in the one-line syntax) and 3 rejected queries.
 
-## 2.0.0 — unreleased (draft, RFC 0001)
+## 2.0.0 — 2026-12-06
 
 MAJOR (GOVERNANCE §1). A vault that declares 1.x keeps its verdict: the checker validates against the declared version. Specification: `Mosaix-Format-v2.0.en.md` (normative) and `.it.md`; the 1.3 files stay.
 
