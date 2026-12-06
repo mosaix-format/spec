@@ -61,7 +61,11 @@ def test_triples_and_entities():
     v = _vault("vault")
     assert v.triples(type="fornisce") == [{"from": "Acme Valves", "type": "fornisce", "to": "Northline Foods",
                                            "from_type": "company", "to_type": "company",
-                                           "note": "clienti/Northline Foods.md"}]
+                                           "note": "clienti/Northline Foods.md", "to_note": None}]
+    assert v.triples(type="dipende da") == [{"from": "Consegna diretta", "type": "dipende da",
+                                             "to": "Prezzo valvola 2026", "from_type": "note", "to_type": "note",
+                                             "note": "decisioni/Consegna diretta.md",
+                                             "to_note": "decisioni/Prezzo valvola 2026.md"}]
     ents = {e["name"].casefold(): e for e in v.entities()}
     assert len(ents["northline foods"]["notes"]) == 3      # identity by name across notes
     assert ents["acme valves"]["types"] == ["company"]

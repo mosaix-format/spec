@@ -55,6 +55,7 @@ class Relation:
     to: str
     from_type: str | None = None
     to_type: str | None = None
+    note_level: bool = False       # written as {target, type}: from = this note
 
 
 @dataclass
@@ -126,12 +127,24 @@ def _record(p: Path, rel: str, fm: dict | None, body: str, is_meta: bool) -> Rec
         if isinstance(e, dict) and _str(e.get("name")):
             ents.append(Entity(name=str(e["name"]).strip(), type=str(e.get("type") or "").strip().lower()))
     etype = {norm_name(e.name): e.type for e in ents}
+    title = str(fm.get("title") or p.stem)
     rels = []
     for r in _as_list(fm.get("relations")):
-        if isinstance(r, dict) and _str(r.get("from")) and _str(r.get("to")):
-            f, t = str(r["from"]).strip(), str(r["to"]).strip()
-            rels.append(Relation(from_=f, type=str(r.get("type") or "").strip().lower(), to=t,
-                                 from_type=etype.get(norm_name(f)), to_type=etype.get(norm_name(t))))
+        if not isinstance(r, dict):
+            continue
+        # note-to-note form (RFC 0002 Q5): `{target, type}` — `from` is the note itself,
+        # `target` is the other note; also `{to, type}` without `from`
+        t = _str(r.get("to")) or _str(r.get("target"))
+        f = _str(r.get("from"))
+        note_level = f is None
+        if note_level:
+            f = title
+        if not t:
+            continue
+        rels.append(Relation(from_=f, type=str(r.get("type") or "").strip().lower(), to=t,
+                             from_type="note" if note_level else etype.get(norm_name(f)),
+                             to_type=("note" if note_level and norm_name(t) not in etype else etype.get(norm_name(t))),
+                             note_level=note_level))
     tags = [str(t).strip().lstrip("#") for t in _as_list(fm.get("tags")) if str(t).strip()]
     tag_set: set[str] = set()
     for t in tags:
@@ -146,11 +159,12 @@ def _record(p: Path, rel: str, fm: dict | None, body: str, is_meta: bool) -> Rec
     refs: list[str] = []
     for key in ("links", "fragments", "members", "added"):
         refs += [str(x).strip() for x in _as_list(fm.get(key)) if str(x).strip()]
+    refs += [x.to for x in rels if x.note_level]
     refs += [t.strip() for t in _audit.WIKILINK.findall(body)]
     stem = p.stem
     status = _str(fm.get("status"))
     return Record(
-        path=rel, stem=stem, title=str(fm.get("title") or stem), id=_str(fm.get("id")),
+        path=rel, stem=stem, title=title, id=_str(fm.get("id")),
         type=(_str(fm.get("type")) or None) and str(fm.get("type")).lower(),
         status=status and status.lower(), updated=_str(fm.get("updated")), as_of=_str(fm.get("as_of")),
         origin=origin, question=_str(fm.get("question")), summary=_str(fm.get("summary")),

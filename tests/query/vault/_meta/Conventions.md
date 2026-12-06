@@ -10,7 +10,7 @@ entities: []
 links: [Home]
 mosaix: "2.0"
 domain_keys: {client: string, priority: [alta, media, bassa], amount: number}
-relation_types: [fornisce, possiede]
+relation_types: [fornisce, possiede, dipende da]
 rev: 000000000000
 ---
 Meta note. Keys: `client`, `priority`, `amount`.

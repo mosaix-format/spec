@@ -77,7 +77,8 @@ class Vault:
                 if type and rel.type != type.strip().lower():
                     continue
                 out.append({"from": rel.from_, "type": rel.type, "to": rel.to,
-                            "from_type": rel.from_type, "to_type": rel.to_type, "note": r.path})
+                            "from_type": rel.from_type, "to_type": rel.to_type, "note": r.path,
+                            "to_note": self.data.resolve(rel.to) if rel.note_level else None})
         return out
 
     def entities(self, type: str | None = None, include_superseded: bool = False) -> list[dict]:

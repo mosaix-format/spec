@@ -31,12 +31,13 @@ A conformant vault maps to five logical relations. Aliases (§3.1, §5.4) are re
 | `notes` | one per note outside excluded folders | `id`, `path`, `title`, `type`, `status`, `updated`, `as_of`, `origin`, `question`, `summary`, `rev`, `rev_ok` (bool: `rev` matches body), `superseded` (bool), `is_meta`, every declared domain key, `body` |
 | `tags` | one per (note, tag) | `note`, `tag` (hierarchical tags also expanded to prefixes: `dossier/cliente` → `dossier`) |
 | `entities` | one per (note, entity) | `note`, `name`, `type` (canonical, after `entity_registry` aliases) |
-| `relations` | one per (note, relation) | `note`, `from`, `type`, `to`, `from_type`, `to_type` (looked up from the same note's entities) |
+| `relations` | one per (note, relation) | `note`, `from`, `type`, `to`, `from_type`, `to_type` (looked up from the same note's entities), `to_note` |
 | `links` | one per resolved link | `src`, `dst`, `kind` (`link` · `fragment` · `member` · `wikilink`), `resolved` (bool) |
 
 Notes:
 - `superseded` follows R7 as the checker already computes it (`status: superseded`, `_superseded` copies). Every query excludes superseded notes unless it asks for them: the default view is "what is true now".
 - An entity is identified by its name within the vault (case-insensitive, trimmed). Two notes naming `Northline Foods` talk about the same entity. That is what makes `relations` a vault-wide graph rather than per-note lists.
+- **Note-to-note relations** (Q5, decided). A relation written `{target, type}`, or `{to, type}` without `from`, relates the note itself to another note: `from` is the note's title, `to` is the target, both typed `note`, `to_note` is the resolved path, and the target counts as a link. Entity-to-entity relations keep `{from, type, to}`. Spec 2.1 admits the form in §3.1; the checker should then report a target that does not resolve, like a broken link.
 - Multi-valued domain keys (lists) behave like `tags`: a filter matches if any value matches.
 
 ## 3. Filter semantics (normative)
@@ -120,6 +121,7 @@ Today `_audit.py` is vendored in three places and must be re-copied by hand. The
 ## 8. Spec impact (2.1, MINOR)
 
 - New §12 "Query model": §2 and §3 of this RFC; §4 semantics.
+- §3.1: `relations` admits the note-to-note form `{target, type}` (§2, Q5).
 - §6.1: `criterion.filters` defined as a §3 query (existing four keys unchanged; new keys allowed).
 - §8 "Out of scope": ranking, indexing and storage of indexes stay out; filtering is in.
 - `spec.yaml`: query keys and operators. No new errors; one info code for dossiers out of sync with their criterion.
@@ -127,7 +129,7 @@ Today `_audit.py` is vendored in three places and must be re-copied by hand. The
 
 ## 9. Increments
 
-1. **Done (2026-12-06).** Data model + filter engine (scan path) in the library (`mosaix-py/src/mosaix/query/`), corpus (`tests/query/`, 26 cases + 3 rejected), CLI `query` / `triples` / `entities`, MCP `query` / `triples` / `entities`. The MCP server finds the engine in the installed package or, in a clone, in `mosaix-py/src`.
+1. **Done (2026-12-06).** Data model + filter engine (scan path) in the library (`mosaix-py/src/mosaix/query/`), corpus (`tests/query/`, 28 cases + 3 rejected), CLI `query` / `triples` / `entities`, MCP `query` / `triples` / `entities`. The MCP server finds the engine in the installed package or, in a clone, in `mosaix-py/src`.
 2. SQLite index with incremental refresh, FTS5; CLI `index`, `sql`.
 3. Graph: `triples`, `neighbours` (library, CLI, MCP).
 4. Dossier `recompute`; spec 2.1 text (it/en), site.
@@ -140,7 +142,7 @@ Today `_audit.py` is vendored in three places and must be re-copied by hand. The
 - **Q3.** Entity identity by name across notes (proposed), or require an entity registry with ids before entities join across notes?
 - **Q4.** Should `mosaix_mcp` depend on the PyPI package (proposed), or stay a zero-install folder?
 
-- **Q5.** Relations written `{target, type}` (note-to-note, see Appendix): admit them in the model, or flag and migrate them?
+- **Q5. Decided 2026-12-06 (author):** relations written `{target, type}` are admitted as note-to-note relations (§2).
 
 ## Appendix — what the current vaults hold (measured 2026-12-06)
 
@@ -150,6 +152,6 @@ Today `_audit.py` is vendored in three places and must be re-copied by hand. The
 | example-vault-bakery | 27 | 39 | 15 | 97 |
 | Mnemora | 71 | 147 | 19 | 224 |
 
-Of the 19 relations in Mnemora, 14 are written as `{target, type}`: a note-to-note relation with no `from`, which §3.1 does not define and the checker does not flag. The engine reads only `{from, type, to}`, so those 14 are invisible to `triples` today. Either the spec admits note-to-note relations (`from` defaulting to the note itself, `target` → `to`), or the checker flags the shape and the migrator rewrites it: a question for this RFC (Q5).
+Of the 19 relations in Mnemora, 14 are written as `{target, type}`: a note-to-note relation with no `from`, which §3.1 does not define and the checker does not flag. Q5 decided to admit them as note-to-note relations (§2): all 19 are now queryable.
 
-Relations are sparse (5 usable in Mnemora): the graph queries are worth less than the record filters until enrichment writes more relations. The Mnemora vault also shows why the index must be built by the same parser as the checker: one note without a closing `---` today turns body sentences into frontmatter keys.
+Relations are still sparse: the graph queries are worth less than the record filters until enrichment writes more relations. The Mnemora vault also shows why the index must be built by the same parser as the checker: one note without a closing `---` today turns body sentences into frontmatter keys.

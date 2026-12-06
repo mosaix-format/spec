@@ -11,6 +11,8 @@ summary: "Direct delivery is offered only inside the province, with a flat fee o
 keywords: [delivery, logistics, province, flat fee, shipping, consegna]
 entities:
   - {name: Acme Valves, type: company}
+relations:
+  - {target: Prezzo valvola 2026, type: dipende da}
 links: [Home]
 as_of: not a date
 rev: 000000000000
