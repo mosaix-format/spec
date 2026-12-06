@@ -14,6 +14,7 @@
   <a href="https://pypi.org/project/mosaix-format/"><img src="https://img.shields.io/pypi/pyversions/mosaix-format" alt="Python versions"></a>
   <a href="Mosaix-Format-v2.1.en.md"><img src="https://img.shields.io/badge/spec-v2.1-1f1f1f" alt="Spec v2.1"></a>
   <a href="https://github.com/mosaix-format/spec/actions/workflows/self-check.yml"><img src="https://github.com/mosaix-format/spec/actions/workflows/self-check.yml/badge.svg" alt="Self-check"></a>
+  <a href="https://doi.org/10.5281/zenodo.24900348"><img src="https://zenodo.org/badge/DOI/10.5281/zenodo.24900348.svg" alt="DOI"></a>
   <a href="LICENSE.md"><img src="https://img.shields.io/badge/spec-CC_BY--SA_4.0-lightgrey" alt="Spec license: CC BY-SA 4.0"></a>
   <a href="LICENSE.md"><img src="https://img.shields.io/badge/tools-MIT-lightgrey" alt="Tools license: MIT"></a>
 </p>
@@ -322,4 +323,4 @@ Use GitHub's **Cite this repository** button ([`CITATION.cff`](CITATION.cff)), o
 
 Cite the tag, not the branch: tags are immutable.
 
-Each GitHub release is archived on Zenodo with its own DOI once the repository is enabled there; the metadata is in [`.zenodo.json`](.zenodo.json) ([`ZENODO-UPLOAD-INSTRUCTIONS.md`](ZENODO-UPLOAD-INSTRUCTIONS.md)).
+DOI (all versions, resolves to the latest): [10.5281/zenodo.24900348](https://doi.org/10.5281/zenodo.24900348). Each GitHub release is archived on Zenodo with its own DOI; the metadata is in [`.zenodo.json`](.zenodo.json) ([`ZENODO-UPLOAD-INSTRUCTIONS.md`](ZENODO-UPLOAD-INSTRUCTIONS.md)).
