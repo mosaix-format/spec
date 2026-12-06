@@ -47,6 +47,9 @@ python -m mosaix_mcp /path/to/vault --verbose
 | `update_dossier` | Change a dossier (add, exclude, new members, criterion, basis) and save it as a new version (R7) |
 | `check` | Run the §10 check with the reference checker, by the version the vault declares (or `target`) |
 | `list_notes` | List notes with optional `tag` / `type` filter, sorted by `updated` |
+| `query` | Query the vault as a database (RFC 0002): JSON `filter` or one-line `q`, returns rows, never bodies. Needs the `mosaix-format` library (found automatically in a clone) |
+| `triples` | Typed relations across the vault as `(from, type, to, note)` |
+| `entities` | Entities named in the vault and the notes naming them |
 
 ### `read_note`
 

@@ -245,6 +245,59 @@ TOOLS = [
         },
     },
     {
+        "name": "query",
+        "description": (
+            "Query the vault as a database (RFC 0002): every condition must hold, list values are "
+            "alternatives. Returns rows (path, title, requested fields), never bodies: read the notes "
+            "you need with read_note or compose. Superseded notes are left out unless include_superseded. "
+            "Use this for exact questions (which notes, how many, about whom, since when); use search "
+            "for ranked free-text retrieval."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "filter": {
+                    "type": "object",
+                    "description": (
+                        "JSON filter. Keys: types, tags, folders, entities, entity_types, documents, paths, "
+                        "links_to, linked_from (lists); relations (list of {from?, type?, to?}); "
+                        "where ({column: value} or {column: {op: value}}, ops = != < <= > >= in exists contains; "
+                        "columns: id, title, type, status, updated, as_of, origin, question, summary, keywords, "
+                        "tags, rev_ok, is_dossier, folder or any frontmatter/domain key); text (all words must "
+                        "appear); stale (rev no longer matches body); include_superseded."
+                    ),
+                },
+                "q": {"type": "string",
+                      "description": "Alternative to filter, one-line syntax: "
+                                     "'type:decision entity:\"Northline Foods\" status:sourced as_of>=2026-01-01 valve'"},
+                "fields": {"type": "array", "items": {"type": "string"},
+                           "description": "Extra columns per row, e.g. [\"summary\", \"as_of\", \"entities\"]"},
+                "order_by": {"type": "string", "description": "Column, '-column' for descending"},
+                "limit": {"type": "integer", "default": 50},
+            },
+        },
+    },
+    {
+        "name": "triples",
+        "description": "Typed relations across the vault as (from, type, to, note) rows. Any of from/type/to filters.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "from": {"type": "string"}, "type": {"type": "string"}, "to": {"type": "string"},
+                "include_superseded": {"type": "boolean", "default": False},
+            },
+        },
+    },
+    {
+        "name": "entities",
+        "description": "Entities named in the vault (same name = same entity), with their types and the notes naming them.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"type": {"type": "string", "description": "Only entities of this type"},
+                           "limit": {"type": "integer", "default": 100}},
+        },
+    },
+    {
         "name": "list_notes",
         "description": "List vault notes with optional tag and/or type filter, sorted by updated descending.",
         "inputSchema": {
@@ -378,6 +431,42 @@ def _dispatch(method: str, params: dict, state: _ServerState) -> Any:
     raise Exception(f"Method not found: {method}")
 
 
+def _query_engine():
+    """The query engine lives once, in the `mosaix-format` library (RFC 0002 §7). Installed
+    package first; from a clone of the repository, the sibling `mosaix-py/src`."""
+    try:
+        from mosaix import query as engine
+        return engine
+    except ImportError:
+        src = Path(__file__).resolve().parent.parent / "mosaix-py" / "src"
+        if (src / "mosaix" / "query").is_dir():
+            sys.path.insert(0, str(src))
+            from mosaix import query as engine
+            return engine
+    raise _ToolError("The query tools need the mosaix-format library: pip install 'mosaix-format>=2.1'")
+
+
+def _query_tool(name: str, args: dict, state: _ServerState) -> Any:
+    engine = _query_engine()
+    try:
+        vault = engine.Vault(state.vault_path)   # re-read from disk: always the current files
+        if name == "triples":
+            return vault.triples(from_=args.get("from"), type=args.get("type"), to=args.get("to"),
+                                 include_superseded=bool(args.get("include_superseded", False)))
+        if name == "entities":
+            return vault.entities(type=args.get("type"))[: int(args.get("limit", 100))]
+        query = args.get("filter")
+        if query is None and args.get("q"):
+            query = engine.parse(args["q"])
+        limit = int(args.get("limit", 50))
+        total = vault.count(query or {})
+        fields = [f for f in (args.get("fields") or []) if f != "body"]   # rows, never bodies
+        rows = vault.query(query or {}, fields=fields, order_by=args.get("order_by"), limit=limit)
+        return {"total": total, "returned": len(rows), "rows": rows}
+    except engine.QueryError as exc:
+        raise _ToolError(f"VALIDATION_ERROR: {exc}") from exc
+
+
 def _call_tool(name: str, args: dict, state: _ServerState) -> dict:
     try:
         if name == "switch_vault":
@@ -440,6 +529,9 @@ def _call_tool(name: str, args: dict, state: _ServerState) -> dict:
         elif name == "check":
             index = state.require_index()
             result = index.check(args.get("path"), target=args.get("target"))
+        elif name in ("query", "triples", "entities"):
+            state.require_index()
+            result = _query_tool(name, args, state)
         elif name == "list_notes":
             index = state.require_index()
             result = index.list_notes(tag=args.get("tag"), note_type=args.get("type"),

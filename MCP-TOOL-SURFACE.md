@@ -294,6 +294,20 @@ Two consequences worth knowing when implementing a server:
 
 ---
 
+### Query tools (RFC 0002, draft)
+
+The reference server adds three read tools that evaluate the query model of RFC 0002 (`rfcs/0002-queryable-vault.md`). The engine lives in the `mosaix-format` library; the server imports it (installed package, or `mosaix-py/src` in a clone).
+
+| Tool | Input | Output |
+|---|---|---|
+| `query` | `filter` (JSON filter: `types`, `tags`, `folders`, `entities`, `entity_types`, `documents`, `paths`, `relations`, `links_to`, `linked_from`, `where`, `text`, `stale`, `include_superseded`) or `q` (one-line syntax); `fields`, `order_by`, `limit` (default 50) | `{total, returned, rows: [{path, title, …fields}]}`. Never bodies. |
+| `triples` | `from`, `type`, `to`, `include_superseded` (all optional) | `[{from, type, to, from_type, to_type, note}]` |
+| `entities` | `type`, `limit` | `[{name, types, notes}]`: entities are identified by name across notes |
+
+A malformed filter (unknown key or operator) is a tool error starting with `VALIDATION_ERROR:`. Superseded notes are left out unless asked for, as in `search` and `list_notes`.
+
+---
+
 ## Stratification summary
 
 The stratification rule is the single most important design decision in the tool surface. It exists because LLMs treat everything in their context as content to reason about and reproduce. A ULID in the prompt becomes a ULID in the output — fabricated, mangled, or echoed without understanding. A revision hash becomes something the model "knows" and may assert as current when it is stale.

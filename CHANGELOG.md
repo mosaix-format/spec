@@ -1,5 +1,14 @@
 # Changelog — Mosaix Format
 
+## Unreleased — queryable vault (RFC 0002, draft)
+
+Tooling only so far; the spec text (2.1, MINOR) follows when the RFC is accepted.
+
+- **RFC 0002** (`rfcs/0002-queryable-vault.md`): data model (notes, tags, entities, relations, links), JSON filter semantics, index as a disposable cache, surfaces.
+- **Library:** `mosaix.Vault` with `query`, `records`, `count`, `triples`, `entities`, `dossier_query`; one-line syntax (`mosaix.query.parse`). Reads with the reference checker's parser, so it sees what the checker sees. CLI `mosaix query`, `triples`, `entities`.
+- **MCP server:** `query`, `triples`, `entities` (rows, never bodies), using the library's engine.
+- **Query corpus** `tests/query/`: 26 cases (23 also written in the one-line syntax) and 3 rejected queries.
+
 ## 2.0.0 — unreleased (draft, RFC 0001)
 
 MAJOR (GOVERNANCE §1). A vault that declares 1.x keeps its verdict: the checker validates against the declared version. Specification: `Mosaix-Format-v2.0.en.md` (normative) and `.it.md`; the 1.3 files stay.

@@ -1,6 +1,6 @@
 # RFC 0002 — The queryable vault
 
-- **Status:** draft, design proposal (GOVERNANCE §2)
+- **Status:** draft (GOVERNANCE §2). Q1 decided 2026-12-06; increment 1 implemented (§9)
 - **Author:** Andrea Fiorino
 - **Opened:** 2026-12-06
 - **Target:** Mosaix Format 2.1.0 (MINOR) for the data model and filter semantics; tooling in `mosaix-format` (PyPI) and `mosaix_mcp`
@@ -60,7 +60,10 @@ A query is a JSON object. All present keys must hold (AND); list values inside o
 }
 ```
 
-- `where` compares on `notes` columns and declared domain keys. Operators: `=` (default), `!=`, `<`, `<=`, `>`, `>=`, `in`, `exists`. Dates compare as `YYYY-MM-DD` strings; a non-date value never matches a date comparison.
+- `documents` selects notes naming one of the listed source documents, i.e. an entity of type `document` with that name. (Spec §6.1 lists the key without defining it.)
+- `paths` selects notes by path, name or id, resolved like a link.
+- An unknown key or operator is an error, never "no condition": a typo must not silently match the whole vault.
+- `where` compares on `notes` columns and declared domain keys. Operators: `=` (default; a list value means `in`), `!=`, `<`, `<=`, `>`, `>=`, `in`, `exists`, `contains`. Equality ignores case. Dates compare as `YYYY-MM-DD` strings and a non-date value never matches a date comparison; numbers compare as numbers; anything else as text. A list-valued column matches when any of its values does.
 - `text` is a match, not a ranking: notes whose title, summary, keywords or body contain all terms. Ranked retrieval stays `search`.
 - `stale: true` selects notes whose `rev` no longer matches the body (metadata to re-enrich).
 - Result: the set of matching notes. Order, projection and limit are tool options, not semantics.
@@ -124,7 +127,7 @@ Today `_audit.py` is vendored in three places and must be re-copied by hand. The
 
 ## 9. Increments
 
-1. Data model + filter engine (scan path) in the library, corpus, CLI `query`. MCP `query`.
+1. **Done (2026-12-06).** Data model + filter engine (scan path) in the library (`mosaix-py/src/mosaix/query/`), corpus (`tests/query/`, 26 cases + 3 rejected), CLI `query` / `triples` / `entities`, MCP `query` / `triples` / `entities`. The MCP server finds the engine in the installed package or, in a clone, in `mosaix-py/src`.
 2. SQLite index with incremental refresh, FTS5; CLI `index`, `sql`.
 3. Graph: `triples`, `neighbours` (library, CLI, MCP).
 4. Dossier `recompute`; spec 2.1 text (it/en), site.
@@ -132,10 +135,12 @@ Today `_audit.py` is vendored in three places and must be re-copied by hand. The
 
 ## 10. Open questions
 
-- **Q1.** Query language: JSON filter normative + one-line sugar + SQL as power tool (proposed), or SQL as the primary language, or a full DSL (Dataview-like)?
+- **Q1. Decided 2026-12-06 (author):** JSON filter normative, one-line syntax as CLI sugar, SQL only as a local power tool.
 - **Q2.** Is filtering normative (spec 2.1) or tooling only?
 - **Q3.** Entity identity by name across notes (proposed), or require an entity registry with ids before entities join across notes?
 - **Q4.** Should `mosaix_mcp` depend on the PyPI package (proposed), or stay a zero-install folder?
+
+- **Q5.** Relations written `{target, type}` (note-to-note, see Appendix): admit them in the model, or flag and migrate them?
 
 ## Appendix — what the current vaults hold (measured 2026-12-06)
 
@@ -145,4 +150,6 @@ Today `_audit.py` is vendored in three places and must be re-copied by hand. The
 | example-vault-bakery | 27 | 39 | 15 | 97 |
 | Mnemora | 71 | 147 | 19 | 224 |
 
-Relations are sparse (19 in Mnemora): the graph queries are worth less than the record filters until enrichment writes more relations. The Mnemora vault also shows why the index must be built by the same parser as the checker: one note without a closing `---` today turns body sentences into frontmatter keys.
+Of the 19 relations in Mnemora, 14 are written as `{target, type}`: a note-to-note relation with no `from`, which §3.1 does not define and the checker does not flag. The engine reads only `{from, type, to}`, so those 14 are invisible to `triples` today. Either the spec admits note-to-note relations (`from` defaulting to the note itself, `target` → `to`), or the checker flags the shape and the migrator rewrites it: a question for this RFC (Q5).
+
+Relations are sparse (5 usable in Mnemora): the graph queries are worth less than the record filters until enrichment writes more relations. The Mnemora vault also shows why the index must be built by the same parser as the checker: one note without a closing `---` today turns body sentences into frontmatter keys.
