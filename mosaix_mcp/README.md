@@ -1,6 +1,6 @@
 # Mosaix Reference MCP Server
 
-Minimal, stdlib-only Python MCP server for [Mosaix Format](../Mosaix-Format-v1.0.en.md) vaults.
+Minimal, stdlib-only Python MCP server for [Mosaix Format](../Mosaix-Format-v2.1.en.md) vaults.
 
 **No dependencies** — Python 3.10+ standard library only.  
 **Read-only by default** — writes require `--writable`.  
@@ -9,8 +9,8 @@ Minimal, stdlib-only Python MCP server for [Mosaix Format](../Mosaix-Format-v1.0
 ## Install
 
 ```bash
-git clone <repo> && cd <repo>
-# No pip install needed — run directly as a package
+git clone https://github.com/mosaix-format/spec && cd spec
+# No install needed: run it as a package. `pip install mosaix-format` adds the query tools.
 ```
 
 ## Usage

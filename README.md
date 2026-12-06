@@ -1,57 +1,157 @@
-# Mosaix Format
+<p align="center">
+  <a href="https://mosaixformat.org"><img src="brand/mosaix-wordmark.svg" alt="Mosaix" width="320"></a>
+</p>
 
-[![License: CC BY-SA 4.0](https://img.shields.io/badge/License-CC_BY--SA_4.0-lightgrey.svg)](LICENSE.md) [![Version](https://img.shields.io/badge/version-v1.3.1-blue.svg)](CHANGELOG.md) ![Mosaix 1.3 conformant](https://mosaixformat.org/badge.svg)
+<h3 align="center">Turn a folder of Markdown notes into a database your agents can query.</h3>
 
-**A file-level format for knowledge vaults made of atomic, self-describing notes — retrievable one at a time by machines, readable as composed documents by people.**
+<p align="center">
+  An open format for knowledge vaults: atomic, self-describing Markdown notes that machines retrieve one at a time,<br>
+  query like tables, and people read as composed documents. No server, no vector DB, no lock-in.
+</p>
 
-Every note is a tile that stands on its own. The picture exists only in the whole.
+<p align="center">
+  <a href="https://pypi.org/project/mosaix-format/"><img src="https://img.shields.io/pypi/v/mosaix-format?label=pypi%20mosaix-format" alt="PyPI"></a>
+  <a href="https://pypi.org/project/mosaix-format/"><img src="https://img.shields.io/pypi/pyversions/mosaix-format" alt="Python versions"></a>
+  <a href="Mosaix-Format-v2.1.en.md"><img src="https://img.shields.io/badge/spec-v2.1-1f1f1f" alt="Spec v2.1"></a>
+  <a href="https://github.com/mosaix-format/spec/actions/workflows/self-check.yml"><img src="https://github.com/mosaix-format/spec/actions/workflows/self-check.yml/badge.svg" alt="Self-check"></a>
+  <a href="LICENSE.md"><img src="https://img.shields.io/badge/spec-CC_BY--SA_4.0-lightgrey" alt="Spec license: CC BY-SA 4.0"></a>
+  <a href="mosaix-py/README.md"><img src="https://img.shields.io/badge/library-MIT-lightgrey" alt="Library license: MIT"></a>
+</p>
 
-- Specification (normative, English): [`Mosaix-Format-v2.1.en.md`](Mosaix-Format-v2.1.en.md), the queryable vault ([RFC 0002](rfcs/0002-queryable-vault.md)) — previous: [`Mosaix-Format-v2.0.en.md`](Mosaix-Format-v2.0.en.md) ([RFC 0001](rfcs/0001-mosaix-2.0.md)), [`Mosaix-Format-v1.3.en.md`](Mosaix-Format-v1.3.en.md)
-- Specifica (italiano): [`Mosaix-Format-v2.1.it.md`](Mosaix-Format-v2.1.it.md) — precedenti: [`Mosaix-Format-v2.0.it.md`](Mosaix-Format-v2.0.it.md), [`Mosaix-Format-v1.3.it.md`](Mosaix-Format-v1.3.it.md)
-- Machine-readable spec: [`spec.yaml`](spec.yaml) — every CORE key, rule, conformance check and alias in one parseable file
-- Reference conformance checker: [`audit_reference.py`](audit_reference.py) — Python 3.10+, standard library only, read-only, offline
-- Conformance test corpus: [`tests/conformance/`](tests/conformance/) — 51 test cases with expected results and a runner
-- Query corpus: [`tests/query/`](tests/query/) — what a query must return (§4.1 of the specification)
-- Reference MCP server: [`mosaix_mcp/`](mosaix_mcp/) — stdlib-only, JSON-RPC 2.0 over stdio, 6 core tools + extensions, including `query`, `triples`, `neighbours`, `entities`
-- Vault scaffolding: [`mosaix_init.py`](mosaix_init.py) — create a new vault with the standard structure
-- Vault migration: [`mosaix_migrate.py`](mosaix_migrate.py) — bring existing Markdown vaults toward Mosaix conformance
-- Example vault (the specification itself, as a conformant vault): [`example-vault/`](example-vault/)
-- Second example vault (a fictional bakery, ordinary knowledge): [`example-vault-bakery/`](example-vault-bakery/)
-- Obsidian plugin spec: [`OBSIDIAN-PLUGIN-SPEC.md`](OBSIDIAN-PLUGIN-SPEC.md) — functional requirements for `obsidian-mosaix`
-- Governance: [`GOVERNANCE.md`](GOVERNANCE.md) · Contributing: [`CONTRIBUTING.md`](CONTRIBUTING.md)
-- Changelog: [`CHANGELOG.md`](CHANGELOG.md) · License: [CC BY-SA 4.0](LICENSE.md)
-- Site: https://mosaixformat.org
+<p align="center">
+  <a href="https://mosaixformat.org">Website</a> ·
+  <a href="https://mosaixformat.org/spec.html">Specification</a> ·
+  <a href="#quickstart">Quickstart</a> ·
+  <a href="#query-the-vault-like-a-database">Query</a> ·
+  <a href="#reference-mcp-server">MCP server</a> ·
+  <a href="CONTRIBUTING.md">Contributing</a>
+</p>
 
-## What it is
+---
 
-Markdown + YAML frontmatter + wikilinks, with a small set of rules on top: one note answers one question; every note carries a stable `id` (ULID, optional until v2.0), a summary, keywords, typed entities and relations, and a revision hash; contradictions are recorded, never silently resolved; superseded notes are marked, never deleted; automated writes are proposed, never applied. A note type (`document`) composes many atomic notes into one readable document without duplicating them.
+**Every note is a tile that stands on its own. The picture exists only in the whole.**
 
-Any Markdown tool can read a Mosaix vault. Obsidian is the reference host, not a dependency. Vaults written with other key names (the Italian `mcp_entita`, `tipo`, `stato`… of the source vaults) are conformant unchanged: they are default aliases, and any other alias can be declared in the vault's meta note.
+Most knowledge bases are either a pile of Markdown that only people can read, or a database that only one app can read. Mosaix is the middle ground: plain Markdown + YAML frontmatter + wikilinks, plus a small set of rules, so that the same folder of files is
 
-## Repository layout
+- **readable by people** in any editor (Obsidian is the reference host, not a dependency);
+- **retrievable by agents** one atomic note at a time, instead of whole documents stuffed into a context window;
+- **queryable like a database**: types, tags, entities, typed relations and dates become filters, triples and a graph, with an optional SQLite + FTS5 index that is only a cache;
+- **honest about what it knows**: contradictions are recorded, never silently resolved; superseded notes are marked, never deleted; automated writes are proposed, never applied.
 
+## Quickstart
+
+```bash
+pip install mosaix-format                        # Python 3.10+, no dependencies
+
+mosaix check  path/to/vault                      # conformance check (exit 0 = conformant)
+mosaix query  path/to/vault 'type:decision -status:sourced'
+mosaix triples path/to/vault --type supplies
+mosaix neighbours path/to/vault "Mulino Cerrina"
 ```
-Mosaix-Format-v1.3.en.md   the specification (normative)
-Mosaix-Format-v1.3.it.md   courtesy translation
-spec.yaml                  machine-readable spec: keys, rules, conformance checks, aliases
-audit_reference.py         reference checker, stdlib only
-tests/conformance/         51 test cases + runner for the checker
-mosaix_mcp/                reference MCP server (6 core tools + 8 extensions, stdlib only)
-mosaix_init.py             scaffold a new vault
-mosaix_migrate.py          migrate an existing Markdown vault toward conformance
-action.yml                 GitHub Action wrapping the checker
-example-vault/             the specification itself as a conformant vault (+ Obsidian templates)
-example-vault-bakery/      a fictional bakery: the format on ordinary knowledge
-site/                      mosaixformat.org, served by GitHub Pages from this folder
-brand/                     mark, favicon, wordmark and identity notes
-skill/                     6 Claude skills: agent instructions for reading and writing conformant notes
-GOVERNANCE.md              versioning policy, RFC process, backward compat guarantee
-OBSIDIAN-PLUGIN-SPEC.md    functional spec for the obsidian-mosaix plugin
+
+No vault yet? Try the [bakery example](example-vault-bakery/) (26 notes about a fictional bakery), or create one:
+
+```bash
+git clone https://github.com/mosaix-format/spec && cd spec
+python mosaix_init.py my-vault                   # empty vault with the standard structure
+mosaix check example-vault-bakery/vault          # → errors: 0  warnings: 0  CONFORMANT
 ```
+
+## What a note looks like
+
+```markdown
+---
+title: Closed on Mondays
+id: 01JVTQ8YBNHPFTGWXBDKVRNMQY
+type: decision
+updated: 2026-09-05
+tags: [decision]
+status: sourced
+summary: "Decided at opening in 2019: the bakery is closed every Monday for rest, oven maintenance and dough preparation."
+keywords: [closed monday, rest day, oven maintenance, weekly rhythm]
+entities:
+  - {name: Forno Vialetto, type: company}
+relations: []
+links: [Marco Trevisan, Latteria Voss, The wood-fired oven]
+rev: 3e4f5a6b7c8d
+---
+
+# Closed on Mondays
+
+Monday has been the rest day since opening in 2019. [[Marco Trevisan]] uses it for oven maintenance…
+```
+
+One note answers one question. Every note carries a stable `id` (ULID), a summary, keywords, typed entities and relations, and a revision hash. A `document` note composes many atomic notes into one readable document without duplicating them; a dossier (§6.1) gathers the notes that match a criterion.
+
+## Query the vault like a database
+
+The files stay the source of truth; nothing is written unless you ask for the index.
+
+```console
+$ mosaix query example-vault-bakery/vault 'type:decision' --fields status,updated
+path                                   title                  status      updated
+-------------------------------------  ---------------------  ----------  ----------
+06-Decisions/Closed on Mondays.md      Closed on Mondays      sourced     2026-09-05
+06-Decisions/No delivery policy.md     No delivery policy     sourced     2026-09-05
+06-Decisions/Organic certification.md  Organic certification  to-confirm  2026-09-05
+
+$ mosaix triples example-vault-bakery/vault
+from               type           to                 note
+-----------------  -------------  -----------------  ----------------------------------
+Elsa Nordgren      owns           Forno Vialetto     01-People/Elsa Nordgren.md
+Ciabatta Vialetto  depends on     Mulino Cerrina     02-Products/Ciabatta Vialetto.md
+…
+
+$ mosaix sql example-vault-bakery/vault "SELECT type, count(*) n FROM notes WHERE superseded = 0 GROUP BY type ORDER BY n DESC"
+```
+
+The same from Python:
+
+```python
+from mosaix import Vault
+
+v = Vault("path/to/vault")
+v.query('type:decision entity:"Northline Foods" status:sourced as_of>=2026-01-01')
+v.query({"types": ["decision"], "where": {"as_of": {">=": "2026-01-01"}}}, order_by="-as_of", limit=20)
+v.triples(type="supplies", to="Northline Foods")
+v.neighbours("Northline Foods", depth=2)
+
+with Vault("path/to/vault", index=True) as v:      # cache in .mosaix/index.sqlite
+    v.search("valve price", "type:decision")         # FTS5 / BM25 inside a query
+```
+
+The query model is normative (§4.1 of the [specification](Mosaix-Format-v2.1.en.md), [RFC 0002](rfcs/0002-queryable-vault.md)) and has its own [test corpus](tests/query/), so other implementations can return the same rows. Full CLI and API: [`mosaix-py/README.md`](mosaix-py/README.md).
+
+## Use it with AI agents
+
+- **MCP server** ([`mosaix_mcp/`](mosaix_mcp/)): give Claude, or any MCP client, tools to read, search, query and safely write a vault. See [below](#reference-mcp-server).
+- **Claude skills** ([`skill/`](skill/)): instructions for writing conformant notes, ingesting documents, composing and auditing. See [Skills](#skills).
+- **`llms.txt`**: [mosaixformat.org/llms.txt](https://mosaixformat.org/llms.txt) and [llms-full.txt](https://mosaixformat.org/llms-full.txt) give an agent the whole format in one fetch.
+
+## What's in this repository
+
+| | |
+|---|---|
+| Specification (normative, English) | [`Mosaix-Format-v2.1.en.md`](Mosaix-Format-v2.1.en.md) · previous: [2.0](Mosaix-Format-v2.0.en.md), [1.3](Mosaix-Format-v1.3.en.md) |
+| Specifica (italiano) | [`Mosaix-Format-v2.1.it.md`](Mosaix-Format-v2.1.it.md) · precedenti: [2.0](Mosaix-Format-v2.0.it.md), [1.3](Mosaix-Format-v1.3.it.md) |
+| Machine-readable spec | [`spec.yaml`](spec.yaml): every core key, rule, conformance check, alias and the query model |
+| Python library + CLI | [`mosaix-py/`](mosaix-py/), on PyPI as [`mosaix-format`](https://pypi.org/project/mosaix-format/) |
+| Reference checker | [`audit_reference.py`](audit_reference.py): one file, standard library only, read-only, offline |
+| Conformance corpus | [`tests/conformance/`](tests/conformance/) (51 cases) and [`tests/query/`](tests/query/) (query semantics) |
+| Reference MCP server | [`mosaix_mcp/`](mosaix_mcp/): stdlib only, JSON-RPC 2.0 over stdio |
+| Vault tools | [`mosaix_init.py`](mosaix_init.py) (scaffold), [`mosaix_migrate.py`](mosaix_migrate.py) (migrate an existing Markdown vault) |
+| Example vaults | [`example-vault/`](example-vault/) (the specification itself as a vault) and [`example-vault-bakery/`](example-vault-bakery/) |
+| GitHub Action | [`action.yml`](action.yml): the checker on every push and pull request |
+| Design docs | [`rfcs/`](rfcs/), [`GOVERNANCE.md`](GOVERNANCE.md), [`OBSIDIAN-PLUGIN-SPEC.md`](OBSIDIAN-PLUGIN-SPEC.md), [`MCP-TOOL-SURFACE.md`](MCP-TOOL-SURFACE.md) |
+| Website | [`site/`](site/), served at [mosaixformat.org](https://mosaixformat.org) |
 
 Both example vaults are generated from a single `vault-data.js` by `export_vault.py`, which also runs the checker and refreshes the copies the site serves. Edit the `.js`, not the `.md` files.
 
+Any Markdown tool can read a Mosaix vault. Vaults written with other key names (the Italian `mcp_entita`, `tipo`, `stato`… of the source vaults) are conformant unchanged: they are default aliases, and any other alias can be declared in the vault's meta note.
+
 ## Check a vault
+
+With the library (`mosaix check`) or with the single-file reference checker, which gives the same verdict:
 
 ```
 python audit_reference.py /path/to/vault
@@ -83,21 +183,37 @@ Reads every `.md` file, preserves existing frontmatter, and adds the missing COR
 
 ## Reference MCP server
 
-```
-python -m mosaix_mcp /path/to/vault
+```bash
+git clone https://github.com/mosaix-format/spec && cd spec
+pip install mosaix-format                       # enables the query tools
+python -m mosaix_mcp /path/to/vault             # read-only by default; --writable to allow writes
 ```
 
-A minimal MCP server (JSON-RPC 2.0 over stdio, stdlib-only Python) that exposes six core tools — `read_note`, `search`, `list_notes`, `write_note`, `move_note`, `delete_note` — plus eight implementation extensions: `switch_vault`, `reindex`, `compose`, `check`, `history`, `list_dossiers`, `read_dossier`, `update_dossier`. The core six are the portable contract, defined in [`MCP-TOOL-SURFACE.md`](MCP-TOOL-SURFACE.md); the extensions are documented there too, in their own section. Writes validate against §10 before persisting. No external dependencies, no vector DB, no network — the "SQLite" of Mosaix, not the "PostgreSQL".
+Register it in Claude Desktop, Claude Code or any MCP client:
+
+```json
+{
+  "mcpServers": {
+    "mosaix": {
+      "command": "python",
+      "args": ["-m", "mosaix_mcp", "/path/to/vault", "--index"],
+      "cwd": "/path/to/spec"
+    }
+  }
+}
+```
+
+A minimal MCP server (JSON-RPC 2.0 over stdio, stdlib-only Python). Six core tools are the portable contract: `read_note`, `search`, `list_notes`, `write_note`, `move_note`, `delete_note` ([`MCP-TOOL-SURFACE.md`](MCP-TOOL-SURFACE.md)). Extensions add `query`, `triples`, `entities`, `neighbours` (rows, never bodies), `compose`, `check`, `history`, dossiers (`list_dossiers`, `read_dossier`, `update_dossier`), `switch_vault`, `reindex`, and a read-only `sql` with `--allow-sql`. Writes are validated against §10 before they are saved, and a replaced note is kept as a superseded version. No vector DB, no network: the "SQLite" of Mosaix, not the "PostgreSQL". Details: [`mosaix_mcp/README.md`](mosaix_mcp/README.md).
 
 ## Status
 
-v1.3.1 — December 2026 (patch: spec text aligned with the checker). v1.3.0 — November 2026 (dossiers, §6.1). Extracted from three vaults in production use (code documentation, industrial market intelligence, education marketing).
+Specification 2.1.0 and `mosaix-format` 2.1.0, December 2026: the queryable vault (RFC 0002). 2.0.0 made `id` required and unique (RFC 0001). The format was extracted from three vaults in production use (code documentation, industrial market intelligence, education marketing). See the [changelog](CHANGELOG.md).
 
-Mosaix is an open format. The specification is open (CC BY-SA 4.0); how vaults are produced, enriched, searched or composed is out of scope by design (§8) and not part of this repository. `skill/` is the one exception: optional, non-normative instructions for one agent (Claude) to read and write conformant notes. Nothing in the specification or the checker depends on it.
+Mosaix is an open format. The specification and the reference checker are open (CC BY-SA 4.0, see [`LICENSE.md`](LICENSE.md)); the `mosaix-format` Python library is MIT. How vaults are produced, enriched, searched or composed is out of scope of the specification by design (§8). `skill/` is optional and non-normative: nothing in the specification or the checker depends on it.
 
 ## Check on every push
 
-Add this workflow to your repository. The action runs the reference checker and comments the result on every pull request.
+Add this workflow to your vault's repository. The action runs the reference checker and comments the result on every pull request.
 
 ```yaml
 name: Mosaix
@@ -108,39 +224,9 @@ jobs:
     permissions: { contents: read, pull-requests: write }
     steps:
       - uses: actions/checkout@v4
-      - uses: mosaix-format/spec@v1.3.1
+      - uses: mosaix-format/spec@v2.1.0
         with: { vault: ., exclude: "exports/" }
 ```
-
-The conformance badge `https://mosaixformat.org/badge.svg` should only be displayed when this check is green.
-
-## Conformance badge
-
-Add the badge to your vault's README to signal that it passes the Mosaix conformance check on every push:
-
-```markdown
-![Mosaix Conformant](https://img.shields.io/badge/Mosaix-conformant-green)
-```
-
-### Adding the GitHub Action
-
-Copy `.github/workflows/check.yml` from this repository into your vault's repository (create the directory if it doesn't exist):
-
-```yaml
-name: Mosaix Conformance
-on: [push, pull_request]
-jobs:
-  check:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - run: python audit_reference.py . --json
-```
-
-The workflow downloads `audit_reference.py` from the Mosaix spec repository via the composite action `mosaix-format/spec@v1.3.1`, or you can copy `audit_reference.py` directly alongside your notes and run it from there — it has no dependencies beyond the Python standard library.
 
 ### Exit codes and CI policy
 
@@ -162,7 +248,15 @@ To block merges only on errors (code 1) but let warnings (code 2) through, use a
 
 Alternatively, to require a fully clean vault (no warnings either), fail on any non-zero exit code — the default behaviour of `run:` steps in GitHub Actions.
 
-### Rules for displaying the badge
+### Conformance badge
+
+Show that your vault passes the check on every push:
+
+```markdown
+[![Mosaix conformant](https://mosaixformat.org/badge.svg)](https://mosaixformat.org)
+```
+
+#### Rules for displaying the badge
 
 - The badge is valid as long as the CI workflow above passes on the default branch.
 - The badge is **not** a certification. It means the vault passed the reference checker at the time of the last push, nothing more.
@@ -199,10 +293,14 @@ Skills are non-normative: they encode the specification as agent instructions bu
 
 ## Contributing
 
-Open an issue with a concrete case, then a pull request against the English file, which is normative. The full process, and what counts as a MINOR or MAJOR change, is in [`CONTRIBUTING.md`](CONTRIBUTING.md).
+Mosaix changes from concrete cases. Open an issue with a note or vault excerpt the current text gets wrong, then a pull request against the English file, which is normative. Bugs in the checker, the library or the MCP server are welcome too, as are implementations in other languages and tools that read or write Mosaix vaults. The process, and what counts as a PATCH, MINOR or MAJOR change, is in [`CONTRIBUTING.md`](CONTRIBUTING.md).
+
+If Mosaix is useful to you, a ⭐ helps other people find it.
 
 ## Citing
 
-> Fiorino, A. (2026). *Mosaix Format — Specification v1.3.1*. https://mosaixformat.org — source: `mosaix-format/spec@v1.3.1`
+Use GitHub's **Cite this repository** button ([`CITATION.cff`](CITATION.cff)), or:
+
+> Fiorino, A. (2026). *Mosaix Format — Specification v2.1.0*. https://mosaixformat.org — source: `mosaix-format/spec@v2.1.0`
 
 Cite the tag, not the branch: tags are immutable.

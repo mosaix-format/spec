@@ -1,0 +1,30 @@
+name: Built with Mosaix
+description: Tell us about a vault, tool, plugin or implementation that reads or writes Mosaix.
+title: "[built with] "
+labels: ["showcase"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you! Projects listed here can be linked from the README and from mosaixformat.org.
+  - type: input
+    id: name
+    attributes:
+      label: Name and link
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What it does with Mosaix
+      description: Reads, writes, checks, queries, serves over MCP… Which spec version?
+    validations:
+      required: true
+  - type: dropdown
+    id: conformance
+    attributes:
+      label: Does it pass the reference checker?
+      options:
+        - "Yes, it passes `mosaix check` / audit_reference.py"
+        - Partly
+        - Not applicable (it is a tool, not a vault)

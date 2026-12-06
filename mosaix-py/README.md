@@ -1,12 +1,23 @@
-# mosaix
+# mosaix-format
 
-Python library for the [Mosaix Format](https://mosaix.io) — stdlib only, no dependencies.
+**Query a folder of Markdown notes like a database.** The Python library, checker and CLI for the [Mosaix Format](https://mosaixformat.org): an open format for knowledge vaults made of atomic, self-describing Markdown notes that machines retrieve one at a time and people read as documents.
 
-## Install (editable)
+[![PyPI](https://img.shields.io/pypi/v/mosaix-format)](https://pypi.org/project/mosaix-format/) [![Python](https://img.shields.io/pypi/pyversions/mosaix-format)](https://pypi.org/project/mosaix-format/) [![Spec v2.1](https://img.shields.io/badge/spec-v2.1-1f1f1f)](https://github.com/mosaix-format/spec/blob/main/Mosaix-Format-v2.1.en.md) [![License: MIT](https://img.shields.io/badge/license-MIT-lightgrey)](https://github.com/mosaix-format/spec)
+
+- **Standard library only**, no dependencies, Python 3.10+.
+- **Check** a vault with the reference checker: same verdict as `audit_reference.py`.
+- **Query** it: filters on types, tags, entities, typed relations and any frontmatter key; triples; a graph of neighbours; an optional SQLite + FTS5 index that is only a cache.
+- The files stay the source of truth: nothing is written unless you ask for the index.
+
+Website: [mosaixformat.org](https://mosaixformat.org) · Specification: [v2.1](https://github.com/mosaix-format/spec/blob/main/Mosaix-Format-v2.1.en.md) · Source and issues: [github.com/mosaix-format/spec](https://github.com/mosaix-format/spec) · Example vault: [mosaix-bakery-vault.zip](https://mosaixformat.org/mosaix-bakery-vault.zip)
+
+## Install
 
 ```bash
-pip install -e .
+pip install mosaix-format
 ```
+
+From a clone, for development: `pip install -e mosaix-py`.
 
 ## Usage
 
@@ -37,7 +48,7 @@ Exit codes: `0` clean · `1` errors · `2` warnings only.
 
 From 2.0.0 the library checks a vault with the reference checker itself, so it gives the same verdict, dossiers (§6.1) included. A vault that declares `mosaix: "1.x"` in its meta note is checked with the 1.x rules; `report.would_fail_2_0` says how far it is from 2.0.
 
-## Query (RFC 0002, draft)
+## Query (§4.1, RFC 0002)
 
 A vault read as a database: the files stay the source of truth, nothing is written.
 
@@ -77,7 +88,7 @@ The index is a cache: delete `.mosaix/` and nothing is lost. Its tables (`notes`
 One-line syntax: `type:` `tag:` `folder:` `entity:` `etype:` `doc:` `links:` `from:` `path:` (repeat = OR) ·
 `rel:TYPE`, `rel:TYPE>TO`, `rel:FROM>TYPE>TO` · `has:KEY` · `stale:true` · `superseded:include` ·
 `KEY:VALUE`, `-KEY:VALUE`, `KEY!=VALUE`, `KEY>=VALUE` (`>` `<` `<=`), `KEY~TEXT` · other words = text.
-The filter semantics and its corpus are in `rfcs/0002-queryable-vault.md` and `tests/query/`.
+The filter semantics are §4.1 of the [specification](https://github.com/mosaix-format/spec/blob/main/Mosaix-Format-v2.1.en.md) and [RFC 0002](https://github.com/mosaix-format/spec/blob/main/rfcs/0002-queryable-vault.md); the [query corpus](https://github.com/mosaix-format/spec/tree/main/tests/query) says what each query must return.
 
 ## Modules
 
@@ -94,4 +105,4 @@ The filter semantics and its corpus are in `rfcs/0002-queryable-vault.md` and `t
 
 ## License
 
-MIT © 2026 Andrea Fiorino
+MIT © 2026 Andrea Fiorino. The specification itself is CC BY-SA 4.0.
