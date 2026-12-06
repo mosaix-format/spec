@@ -15,7 +15,7 @@
   <a href="Mosaix-Format-v2.1.en.md"><img src="https://img.shields.io/badge/spec-v2.1-1f1f1f" alt="Spec v2.1"></a>
   <a href="https://github.com/mosaix-format/spec/actions/workflows/self-check.yml"><img src="https://github.com/mosaix-format/spec/actions/workflows/self-check.yml/badge.svg" alt="Self-check"></a>
   <a href="LICENSE.md"><img src="https://img.shields.io/badge/spec-CC_BY--SA_4.0-lightgrey" alt="Spec license: CC BY-SA 4.0"></a>
-  <a href="mosaix-py/README.md"><img src="https://img.shields.io/badge/library-MIT-lightgrey" alt="Library license: MIT"></a>
+  <a href="LICENSE.md"><img src="https://img.shields.io/badge/tools-MIT-lightgrey" alt="Tools license: MIT"></a>
 </p>
 
 <p align="center">
@@ -25,6 +25,10 @@
   <a href="#query-the-vault-like-a-database">Query</a> ·
   <a href="#reference-mcp-server">MCP server</a> ·
   <a href="CONTRIBUTING.md">Contributing</a>
+</p>
+
+<p align="center">
+  <img src=".github/assets/mosaix-demo.gif" alt="Terminal demo: pip install mosaix-format, then check, query, triples and neighbours on the example bakery vault" width="820">
 </p>
 
 ---
@@ -37,6 +41,19 @@ Most knowledge bases are either a pile of Markdown that only people can read, or
 - **retrievable by agents** one atomic note at a time, instead of whole documents stuffed into a context window;
 - **queryable like a database**: types, tags, entities, typed relations and dates become filters, triples and a graph, with an optional SQLite + FTS5 index that is only a cache;
 - **honest about what it knows**: contradictions are recorded, never silently resolved; superseded notes are marked, never deleted; automated writes are proposed, never applied.
+
+## Why Mosaix
+
+| | A folder of Markdown | A notes app or a database | **A Mosaix vault** |
+|---|---|---|---|
+| Readable in any editor, diffable in git | ✅ | ❌ | ✅ |
+| An agent can fetch one fact without the whole document | ❌ | ⚠️ through its API | ✅ one atomic note, with a summary first |
+| Query by type, entity, relation, date | ❌ | ✅ | ✅ `mosaix query`, triples, graph |
+| Contradictions and old versions kept | ❌ last edit wins | ⚠️ depends | ✅ recorded, never silently resolved |
+| Validated in CI | ❌ | ❌ | ✅ checker + GitHub Action |
+| Infrastructure | none | a server or a vendor | **none**: files + an optional SQLite cache |
+
+Agents need knowledge they can read in small, trustworthy pieces. People need documents. Mosaix keeps both on the same files: an agent reads ~5× less text per question than with whole documents ([measurements](https://mosaixformat.org/why-one-note-at-a-time.html)), and a person still opens a normal Markdown file.
 
 ## Quickstart
 
@@ -209,7 +226,7 @@ A minimal MCP server (JSON-RPC 2.0 over stdio, stdlib-only Python). Six core too
 
 Specification 2.1.0 and `mosaix-format` 2.1.0, December 2026: the queryable vault (RFC 0002). 2.0.0 made `id` required and unique (RFC 0001). The format was extracted from three vaults in production use (code documentation, industrial market intelligence, education marketing). See the [changelog](CHANGELOG.md).
 
-Mosaix is an open format. The specification and the reference checker are open (CC BY-SA 4.0, see [`LICENSE.md`](LICENSE.md)); the `mosaix-format` Python library is MIT. How vaults are produced, enriched, searched or composed is out of scope of the specification by design (§8). `skill/` is optional and non-normative: nothing in the specification or the checker depends on it.
+Mosaix is an open format. The specification is open (CC BY-SA 4.0); the tools (library, CLI, MCP server, scripts, skills) are MIT; the reference checker is under either. See [`LICENSE.md`](LICENSE.md). How vaults are produced, enriched, searched or composed is out of scope of the specification by design (§8). `skill/` is optional and non-normative: nothing in the specification or the checker depends on it.
 
 ## Check on every push
 
