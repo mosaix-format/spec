@@ -1,0 +1,46 @@
+name: Bug report
+description: The checker, the library, the CLI or the MCP server gives a wrong result or crashes.
+title: "[bug] "
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: tool
+    attributes:
+      label: Which tool
+      options:
+        - mosaix-format library / mosaix CLI (PyPI)
+        - audit_reference.py (reference checker)
+        - mosaix_mcp (MCP server)
+        - mosaix_init.py / mosaix_migrate.py
+        - GitHub Action
+        - Website (mosaixformat.org)
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: "`pip show mosaix-format`, or the tag or commit you use."
+      placeholder: "2.1.1"
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what you expected
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: How to reproduce
+      description: The command or code, and the smallest note or vault excerpt that shows it. Redact anything private.
+      render: shell
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Python version and OS
+      placeholder: "Python 3.12, macOS 15"
