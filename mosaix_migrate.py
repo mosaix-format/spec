@@ -14,7 +14,13 @@ Usage:
               notes that are not superseded (keeping the id on the oldest) and lists the
               links that pointed to the old id; renames `origin` to `basis` inside dossier
               maps; reports what needs a person (E021–E024); and sets `mosaix: "2.0"` in
-              the meta note only if the vault then checks clean against 2.0.
+              the meta note only if the vault then checks clean against 2.0. Also rewrites
+              note-to-note relations (see --relations).
+
+--relations   Only rewrite note-to-note relations written `{target, type}` (or `{to, type}`
+              without `from`) to the full form `{from: <this note's title>, type, to}`
+              (RFC 0002 Q5). Dry run unless --apply. The short form stays readable; the full
+              form is what every tool understands.
 
 --dry-run     Show what would change without writing any files.
 --git-dates   Use `git log --format=%aI -1 -- <file>` for the `updated` date.
@@ -687,6 +693,89 @@ def _dossier_basis(raw: str) -> tuple[str, int]:
     return "\n".join(out), count
 
 
+_REL_LINE = re.compile(r"^(\s*-\s*)(\{.*\})\s*$")
+
+
+def _flow_val(v: str) -> str:
+    """A value inside a flow map: quoted when it holds flow syntax."""
+    v = str(v)
+    if not v or any(c in v for c in ',:{}[]#"\'') or v != v.strip():
+        return '"' + v.replace("\\", "\\\\").replace('"', '\\"') + '"'
+    return v
+
+
+def _note_relations(raw: str, title: str, scalar) -> tuple[str, int, int]:
+    """Rewrite `{target, type}` relations under `relations:`/`mcp_relazioni:` to
+    `{from: title, type, to}`. Returns (raw, rewritten, block-form items left for a person)."""
+    out, count, manual, in_rel = [], 0, 0, False
+    for line in raw.split("\n"):
+        if re.match(r"^(relations|mcp_relazioni):\s*$", line):
+            in_rel = True
+            out.append(line)
+            continue
+        if in_rel and line and not line[0].isspace() and not line.lstrip().startswith("-"):
+            in_rel = False
+        if in_rel:
+            m = _REL_LINE.match(line)
+            if m:
+                d = scalar(m.group(2))
+                if isinstance(d, dict) and not any(k in d for k in ("from", "da")):
+                    to = d.get("target", d.get("to", d.get("a")))
+                    rtype = d.get("type", d.get("tipo"))
+                    if to:
+                        line = (f"{m.group(1)}{{from: {_flow_val(title)}, type: {_flow_val(rtype or '')}, "
+                                f"to: {_flow_val(to)}}}")
+                        count += 1
+            elif re.match(r"^\s*-\s*target:", line):
+                manual += 1
+        out.append(line)
+    return "\n".join(out), count, manual
+
+
+def migrate_relations(vault: Path, apply: bool, quiet: bool = False,
+                      new_raw: dict | None = None, notes: dict | None = None,
+                      changes: dict | None = None) -> int:
+    """`--relations`: note-to-note relations to the full form. Standalone, or as a step of --to 2.0."""
+    checker = _load_checker()
+    standalone = notes is None
+    if standalone:
+        notes, new_raw, changes = {}, {}, {}
+        for p in sorted(vault.rglob("*.md")):
+            parts = p.relative_to(vault).parts
+            if any(part in EXCLUDED_DIRS for part in parts[:-1]):
+                continue
+            text = p.read_text(encoding="utf-8", errors="replace")
+            raw, body, _ = _split_frontmatter(text)
+            if raw is None:
+                continue
+            fm = checker.normalise(checker.parse_frontmatter(text)[0] or {})
+            notes["/".join(parts)] = {"path": p, "raw": raw, "body": body, "fm": fm}
+    total = 0
+    for rel, n in notes.items():
+        title = str(n["fm"].get("title") or n["path"].stem)
+        raw2, cnt, manual = _note_relations(new_raw.get(rel, n["raw"]), title, checker._scalar)
+        if cnt:
+            new_raw[rel] = raw2
+            total += cnt
+            changes.setdefault(rel, []).append(f"~ {cnt} note-to-note relation(s) -> {{from: {title}, type, to}}")
+        if manual:
+            changes.setdefault(rel, []).append(f"! {manual} relation(s) with `target:` in block form: rewrite by hand")
+    if standalone:
+        for rel in sorted(changes):
+            print(rel)
+            for c in changes[rel]:
+                print("  " + c)
+        if apply:
+            for rel, raw in new_raw.items():
+                n = notes[rel]
+                n["path"].write_text("---" + raw + "\n---" + n["body"], encoding="utf-8")
+        print()
+        print(f"{'Applied' if apply else '[DRY RUN] Would apply'}: {total} relation(s) in {len(new_raw)} note(s).")
+        if not apply:
+            print("Run again with --apply to write. Bodies are never touched.")
+    return total
+
+
 def migrate_to_2(vault: Path, apply: bool) -> int:
     checker = _load_checker()
     ulid_re = re.compile(r"^[0-7][0-9A-HJKMNP-TV-Z]{25}$")
@@ -760,6 +849,9 @@ def migrate_to_2(vault: Path, apply: bool) -> int:
             new_raw[rel] = raw2
             changes.setdefault(rel, []).append("~ dossier origin -> basis")
 
+    # 3b. note-to-note relations to the full form (RFC 0002 Q5)
+    migrate_relations(vault, apply, new_raw=new_raw, notes=notes, changes=changes)
+
     for rel in sorted(changes):
         print(rel)
         for c in changes[rel]:
@@ -801,6 +893,9 @@ def main(argv: list[str]) -> int:
         return 2
 
     vault = Path(argv[1]).resolve()
+    if "--relations" in argv:
+        migrate_relations(vault, apply="--apply" in argv)
+        return 0
     if "--to" in argv:
         to = argv[argv.index("--to") + 1] if argv.index("--to") + 1 < len(argv) else ""
         if not to.startswith("2"):

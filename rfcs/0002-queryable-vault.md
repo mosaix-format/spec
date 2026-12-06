@@ -37,7 +37,7 @@ A conformant vault maps to five logical relations. Aliases (§3.1, §5.4) are re
 Notes:
 - `superseded` follows R7 as the checker already computes it (`status: superseded`, `_superseded` copies). Every query excludes superseded notes unless it asks for them: the default view is "what is true now".
 - An entity is identified by its name within the vault (case-insensitive, trimmed). Two notes naming `Northline Foods` talk about the same entity. That is what makes `relations` a vault-wide graph rather than per-note lists.
-- **Note-to-note relations** (Q5, decided). A relation written `{target, type}`, or `{to, type}` without `from`, relates the note itself to another note: `from` is the note's title, `to` is the target, both typed `note`, `to_note` is the resolved path, and the target counts as a link. Entity-to-entity relations keep `{from, type, to}`. Spec 2.1 admits the form in §3.1; the checker should then report a target that does not resolve, like a broken link.
+- **Note-to-note relations** (Q5, decided). A relation written `{target, type}`, or `{to, type}` without `from`, relates the note itself to another note: `from` is the note's title, `to` is the target, both typed `note`, `to_note` is the resolved path, and the target counts as a link. The full form is preferred; `mosaix_migrate.py --relations` rewrites the short one. For every relation, `triples` also returns `to_note` when `to` names a note. Entity-to-entity relations keep `{from, type, to}`. Spec 2.1 admits the form in §3.1; the checker should then report a target that does not resolve, like a broken link.
 - Multi-valued domain keys (lists) behave like `tags`: a filter matches if any value matches.
 
 ## 3. Filter semantics (normative)
@@ -142,7 +142,7 @@ Today `_audit.py` is vendored in three places and must be re-copied by hand. The
 - **Q3.** Entity identity by name across notes (proposed), or require an entity registry with ids before entities join across notes?
 - **Q4.** Should `mosaix_mcp` depend on the PyPI package (proposed), or stay a zero-install folder?
 
-- **Q5. Decided 2026-12-06 (author):** relations written `{target, type}` are admitted as note-to-note relations (§2).
+- **Q5. Decided 2026-12-06 (author):** relations written `{target, type}` stay readable as note-to-note relations (§2), and vaults are migrated to the full form `{from: <note title>, type, to}` (`mosaix_migrate.py --relations`, also a step of `--to 2.0`). The Mnemora vault is migrated.
 
 ## Appendix — what the current vaults hold (measured 2026-12-06)
 
@@ -152,6 +152,6 @@ Today `_audit.py` is vendored in three places and must be re-copied by hand. The
 | example-vault-bakery | 27 | 39 | 15 | 97 |
 | Mnemora | 71 | 147 | 19 | 224 |
 
-Of the 19 relations in Mnemora, 14 are written as `{target, type}`: a note-to-note relation with no `from`, which §3.1 does not define and the checker does not flag. Q5 decided to admit them as note-to-note relations (§2): all 19 are now queryable.
+Of the 19 relations in Mnemora, 14 are written as `{target, type}`: a note-to-note relation with no `from`, which §3.1 does not define and the checker does not flag. Q5: the engine reads them as note-to-note relations and the migrator rewrites them to the full form; all 19 are queryable either way.
 
 Relations are still sparse: the graph queries are worth less than the record filters until enrichment writes more relations. The Mnemora vault also shows why the index must be built by the same parser as the checker: one note without a closing `---` today turns body sentences into frontmatter keys.

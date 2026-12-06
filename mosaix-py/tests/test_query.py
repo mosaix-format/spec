@@ -61,7 +61,7 @@ def test_triples_and_entities():
     v = _vault("vault")
     assert v.triples(type="fornisce") == [{"from": "Acme Valves", "type": "fornisce", "to": "Northline Foods",
                                            "from_type": "company", "to_type": "company",
-                                           "note": "clienti/Northline Foods.md", "to_note": None}]
+                                           "note": "clienti/Northline Foods.md", "to_note": "clienti/Northline Foods.md"}]
     assert v.triples(type="dipende da") == [{"from": "Consegna diretta", "type": "dipende da",
                                              "to": "Prezzo valvola 2026", "from_type": "note", "to_type": "note",
                                              "note": "decisioni/Consegna diretta.md",
@@ -78,3 +78,20 @@ def test_files_are_never_written(tmp_path):
     before = {p: p.stat().st_mtime_ns for p in dst.rglob("*")}
     Vault(dst).query("type:decision", fields=["summary"])
     assert {p: p.stat().st_mtime_ns for p in dst.rglob("*")} == before
+
+
+def test_migrator_rewrites_note_to_note_relations(tmp_path):
+    """mosaix_migrate.py --relations: {target, type} -> {from: title, type, to}; same triples after."""
+    import shutil, subprocess, sys
+    dst = tmp_path / "v"
+    shutil.copytree(CORPUS / "vault", dst)
+    before = [(t["from"], t["type"], t["to"], t["note"]) for t in Vault(dst).triples()]
+    body_before = (dst / "decisioni" / "Consegna diretta.md").read_text(encoding="utf-8").split("\n---", 1)[1]
+    root = Path(__file__).resolve().parents[2]
+    out = subprocess.run([sys.executable, str(root / "mosaix_migrate.py"), str(dst), "--relations", "--apply"],
+                         capture_output=True, text=True, check=True).stdout
+    assert "Applied: 1 relation(s) in 1 note(s)" in out
+    text = (dst / "decisioni" / "Consegna diretta.md").read_text(encoding="utf-8")
+    assert "  - {from: Consegna diretta, type: dipende da, to: Prezzo valvola 2026}" in text
+    assert text.split("\n---", 1)[1] == body_before
+    assert [(t["from"], t["type"], t["to"], t["note"]) for t in Vault(dst).triples()] == before
