@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **Citation metadata for a DOI:** `zenodo.json` renamed `.zenodo.json` (the name Zenodo's GitHub integration reads) and brought to 2.1.0; `CITATION.cff` at 2.1.0; README Citing points to the DOI instructions. `ZENODO-UPLOAD-INSTRUCTIONS.md` rewritten for the GitHub integration: once the repository is enabled on Zenodo, every release gets a DOI.
+- **Citation metadata for a DOI:** `zenodo.json` renamed `.zenodo.json` (the name Zenodo's GitHub integration reads) and brought to 2.1.0; `CITATION.cff` at 2.1.0; README Citing points to the DOI instructions. `ZENODO-UPLOAD-INSTRUCTIONS.md` rewritten for the GitHub integration: once the repository is enabled on Zenodo, every release gets a DOI. Concept DOI (all versions): [10.5281/zenodo.24900348](https://doi.org/10.5281/zenodo.24900348); v2.1.1 is 10.5281/zenodo.24900349, spec-v2.1.0 is 10.5281/zenodo.24900397.
 
 ## mosaix-format 2.1.1 — 2026-12-06 (packaging, license and docs, no format change)
 
