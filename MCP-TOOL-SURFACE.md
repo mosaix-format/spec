@@ -304,6 +304,8 @@ The reference server adds three read tools that evaluate the query model of RFC 
 | `triples` | `from`, `type`, `to`, `include_superseded` (all optional) | `[{from, type, to, from_type, to_type, note}]` |
 | `entities` | `type`, `limit` | `[{name, types, notes}]`: entities are identified by name across notes |
 
+With `--allow-sql` the server also lists `sql` (`statement`, `limit`): read-only SQL on the index tables. It is off by default because it couples an agent to the index layout, which is not part of the format.
+
 A malformed filter (unknown key or operator) is a tool error starting with `VALIDATION_ERROR:`. Superseded notes are left out unless asked for, as in `search` and `list_notes`.
 
 ---

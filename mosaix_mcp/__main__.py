@@ -1,4 +1,8 @@
-"""Entry point: python -m mosaix_mcp [vault_path] [--writable] [--verbose]"""
+"""Entry point: python -m mosaix_mcp [vault_path] [--writable] [--verbose] [--index] [--allow-sql]
+
+--index      keep the query cache in <vault>/.mosaix/index.sqlite (RFC 0002 §5)
+--allow-sql  expose the read-only `sql` tool (implies --index)
+"""
 import sys
 from pathlib import Path
 
@@ -15,7 +19,8 @@ def main() -> None:
     writable = "--writable" in args
     verbose = "--verbose" in args
     from .server import run
-    run(vault_path, writable=writable, verbose=verbose)
+    run(vault_path, writable=writable, verbose=verbose,
+        use_index="--index" in args, allow_sql="--allow-sql" in args)
 
 
 main()

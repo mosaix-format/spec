@@ -39,3 +39,20 @@ def test_triples_and_entities():
 def test_bad_query_is_a_validation_error():
     with pytest.raises(server._ToolError, match="VALIDATION_ERROR"):
         _call("query", {"filter": {"typo": 1}})
+
+
+def test_sql_only_with_allow_sql(tmp_path):
+    import shutil
+    dst = tmp_path / "v"
+    shutil.copytree(VAULT, dst)
+    closed = server._ServerState(dst, writable=False)
+    assert "sql" not in [t["name"] for t in server._dispatch("tools/list", {}, closed)["tools"]]
+    with pytest.raises(server._ToolError, match="PERMISSION_DENIED"):
+        server._call_tool("sql", {"statement": "SELECT 1"}, closed)
+    state = server._ServerState(dst, writable=False, allow_sql=True)
+    assert "sql" in [t["name"] for t in server._dispatch("tools/list", {}, state)["tools"]]
+    out = json.loads(server._call_tool("sql", {"statement": "SELECT count(*) AS n FROM notes WHERE superseded = 0"},
+                                       state)["content"][0]["text"])
+    assert out["rows"] == [{"n": 6}]
+    with pytest.raises(server._ToolError, match="VALIDATION_ERROR"):
+        server._call_tool("sql", {"statement": "DELETE FROM notes"}, state)

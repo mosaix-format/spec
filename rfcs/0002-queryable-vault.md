@@ -130,7 +130,7 @@ Today `_audit.py` is vendored in three places and must be re-copied by hand. The
 ## 9. Increments
 
 1. **Done (2026-12-06).** Data model + filter engine (scan path) in the library (`mosaix-py/src/mosaix/query/`), corpus (`tests/query/`, 28 cases + 3 rejected), CLI `query` / `triples` / `entities`, MCP `query` / `triples` / `entities`. The MCP server finds the engine in the installed package or, in a clone, in `mosaix-py/src`.
-2. SQLite index with incremental refresh, FTS5; CLI `index`, `sql`.
+2. **Done (2026-12-06).** SQLite index with incremental refresh (size+mtime, then sha1; only changed files are parsed), FTS5 with BM25 (title ×4, summary and keywords ×2); `Vault(path, index=True)`, `.sql()`, `.search()`; CLI `index`, `sql`, `search`; MCP `--index` and `--allow-sql` (adds the `sql` tool). The index directory carries its own `.gitignore`. Measured on a synthetic 2,000-note vault: full scan 0.3 s, cold index 0.7 s, warm refresh 0.25 s, search 5 ms. At this size the index buys SQL and ranked search, not load time: building the records dominates, not parsing. Filters are still evaluated on the records, so the corpus passes unchanged against the index (tested).
 3. Graph: `triples`, `neighbours` (library, CLI, MCP).
 4. Dossier `recompute`; spec 2.1 text (it/en), site.
 5. (Later RFC) embeddings table; query-driven proposals for bulk edits under R8.

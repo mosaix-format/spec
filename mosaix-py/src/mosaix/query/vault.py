@@ -18,16 +18,66 @@ def _sort_key(value: Any):
 
 
 class Vault:
-    """A vault read as a database. The files are re-read on `refresh()`; nothing is written."""
+    """A vault read as a database. Notes are never written.
 
-    def __init__(self, root: Path | str) -> None:
+    `index=True` keeps a cache in `<vault>/.mosaix/index.sqlite` (or at the path given): a refresh
+    then re-reads only changed files, and `sql()` / `search()` become available. Without it the
+    vault is read from disk; queries return the same notes either way.
+    """
+
+    def __init__(self, root: Path | str, index: bool | str | Path = False) -> None:
         self.root = Path(root)
         if not self.root.is_dir():
             raise FileNotFoundError(f"not a vault directory: {self.root}")
-        self.data = VaultData(self.root)
+        self.index = None
+        if index:
+            from .index import Index
+            self.index = Index(self.root, None if index is True else index)
+        self.refresh()
 
-    def refresh(self) -> None:
-        self.data = VaultData(self.root)
+    def refresh(self, rebuild: bool = False) -> None:
+        """Re-read the vault (with an index: only the files that changed)."""
+        self.data = self.index.refresh(rebuild=rebuild) if self.index else VaultData(self.root)
+
+    def close(self) -> None:
+        if self.index:
+            self.index.close()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc) -> None:
+        self.close()
+
+    def _need_index(self, what: str):
+        if not self.index:
+            raise QueryError(f"{what} needs the index: Vault(path, index=True)")
+        return self.index
+
+    def sql(self, statement: str, params: tuple | dict = ()) -> list[dict]:
+        """Read-only SQL on the index tables (notes, tags, keywords, fields, entities, relations,
+        links, notes_fts). A power tool: the table layout is not part of the format."""
+        return self._need_index("sql()").sql(statement, params)
+
+    def search(self, text: str, query: dict | str | None = None, *, limit: int = 20,
+               fields: list[str] | None = None) -> list[dict]:
+        """Ranked full-text search (FTS5, BM25), optionally inside the notes a query selects."""
+        ix = self._need_index("search()")
+        allowed = None
+        if query:
+            allowed = {r.path for r in self.records(query)}
+        elif not (isinstance(query, dict) and query.get("include_superseded")):
+            allowed = {r.path for r in self.records({})}
+        out = []
+        for path, score in ix.search(text, limit=max(limit * 5, 100)):
+            if allowed is not None and path not in allowed:
+                continue
+            row = self.data.records[path].row(fields)
+            row["score"] = score
+            out.append(row)
+            if len(out) >= limit:
+                break
+        return out
 
     def __len__(self) -> int:
         return len(self.data)

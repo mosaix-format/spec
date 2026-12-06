@@ -52,6 +52,10 @@ v.query('type:decision entity:"Northline Foods" status:sourced as_of>=2026-01-01
 v.triples(type="supplies", to="Northline Foods")
 v.entities(type="company")
 v.dossier_query("Cliente — Northline Foods")   # a dossier's criterion.filters, as a query
+
+with Vault("path/to/vault", index=True) as v:  # cache in .mosaix/index.sqlite; refresh reads only changed files
+    v.search("valve price", "type:decision")      # ranked full text (FTS5, BM25), inside a query
+    v.sql("SELECT type, count(*) FROM notes WHERE superseded = 0 GROUP BY type")   # read-only
 ```
 
 ```bash
@@ -61,7 +65,12 @@ mosaix query <vault> 'tag:cliente' --count
 mosaix query <vault> 'type:decision valve' --explain       # print the JSON filter
 mosaix triples <vault> --type supplies
 mosaix entities <vault> --type company
+mosaix index <vault> [--rebuild]                          # build/refresh .mosaix/index.sqlite
+mosaix search <vault> "valve price" --in 'type:decision'
+mosaix sql <vault> "SELECT tag, count(*) FROM tags GROUP BY tag"
 ```
+
+The index is a cache: delete `.mosaix/` and nothing is lost. Its tables (`notes`, `tags`, `keywords`, `fields`, `entities`, `relations`, `links`, `notes_fts`) are a convenience for SQL, not part of the format.
 
 One-line syntax: `type:` `tag:` `folder:` `entity:` `etype:` `doc:` `links:` `from:` `path:` (repeat = OR) ·
 `rel:TYPE`, `rel:TYPE>TO`, `rel:FROM>TYPE>TO` · `has:KEY` · `stale:true` · `superseded:include` ·
@@ -78,8 +87,8 @@ The filter semantics and its corpus are in `rfcs/0002-queryable-vault.md` and `t
 | `crud.py` | `create_note()`, `update_frontmatter()`, `delete_note()` (raises) |
 | `graph.py` | `VaultGraph`: orphans, broken_links, components |
 | `_yaml.py` | Minimal YAML parser (internal, extracted from audit_reference.py) |
-| `query/` | `Vault`: query model (`model.py`), filter semantics (`filter.py`), one-line syntax (`syntax.py`) |
-| `cli.py` | `mosaix check`, `query`, `triples`, `entities` |
+| `query/` | `Vault`: query model (`model.py`), filter semantics (`filter.py`), one-line syntax (`syntax.py`), SQLite/FTS5 index (`index.py`) |
+| `cli.py` | `mosaix check`, `query`, `triples`, `entities`, `index`, `sql`, `search` |
 
 ## License
 

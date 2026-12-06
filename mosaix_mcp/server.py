@@ -314,6 +314,24 @@ TOOLS = [
 ]
 
 
+SQL_TOOL = {
+    "name": "sql",
+    "description": (
+        "Read-only SQL on the vault index (SQLite; enabled with --allow-sql). Tables: notes(path, id, title, "
+        "type, status, updated, as_of, origin, question, summary, rev, rev_ok, superseded, is_meta, is_dossier, "
+        "folder, frontmatter), tags(note, tag), keywords(note, keyword), fields(note, key, value), "
+        "entities(note, name, name_key, type), relations(note, \"from\", type, \"to\", from_type, to_type, "
+        "to_note, note_level), links(src, dst), notes_fts(path, title, summary, keywords, body). "
+        "Prefer the query tool: this layout is an implementation detail, not part of the format."
+    ),
+    "inputSchema": {
+        "type": "object",
+        "properties": {"statement": {"type": "string"}, "limit": {"type": "integer", "default": 200}},
+        "required": ["statement"],
+    },
+}
+
+
 class _ToolError(Exception):
     """Errors returned to the client as isError:true tool results."""
 
@@ -321,8 +339,12 @@ class _ToolError(Exception):
 class _ServerState:
     """Mutable server state holding the current vault index."""
 
-    def __init__(self, vault_path: Path | None, writable: bool) -> None:
+    def __init__(self, vault_path: Path | None, writable: bool, use_index: bool = False,
+                 allow_sql: bool = False) -> None:
         self.writable = writable
+        self.use_index = use_index or allow_sql
+        self.allow_sql = allow_sql
+        self.qvault = None   # the query engine's Vault, kept while the vault stays the same
         self.index = None
         self.vault_path: Path | None = None
         if vault_path is not None:
@@ -336,6 +358,9 @@ class _ServerState:
         print(f"mosaix-mcp: indexing {vault_path} …", file=sys.stderr)
         self.index = VaultIndex(vault_path)
         self.vault_path = vault_path
+        if self.qvault is not None:
+            self.qvault.close()
+        self.qvault = None
         count = len(self.index)
         mode = "writable" if self.writable else "read-only"
         print(f"mosaix-mcp: ready — {count} notes indexed ({mode})", file=sys.stderr)
@@ -365,10 +390,11 @@ def _configure_stdio() -> None:
             pass  # stream already detached or not reconfigurable
 
 
-def run(vault_path: Path | None = None, writable: bool = False, verbose: bool = False) -> None:
+def run(vault_path: Path | None = None, writable: bool = False, verbose: bool = False,
+        use_index: bool = False, allow_sql: bool = False) -> None:
     """Optionally index a vault, then serve MCP requests on stdin/stdout until EOF."""
     _configure_stdio()
-    state = _ServerState(vault_path, writable)
+    state = _ServerState(vault_path, writable, use_index=use_index, allow_sql=allow_sql)
 
     if vault_path is None:
         print("mosaix-mcp: started without vault — use switch_vault to load one", file=sys.stderr)
@@ -423,7 +449,8 @@ def _dispatch(method: str, params: dict, state: _ServerState) -> Any:
     if method == "ping":
         return {}
     if method == "tools/list":
-        return {"tools": TOOLS}
+        tools = TOOLS + ([SQL_TOOL] if state.allow_sql else [])
+        return {"tools": tools}
     if method == "tools/call":
         name = params.get("name", "")
         args = params.get("arguments") or {}
@@ -449,7 +476,15 @@ def _query_engine():
 def _query_tool(name: str, args: dict, state: _ServerState) -> Any:
     engine = _query_engine()
     try:
-        vault = engine.Vault(state.vault_path)   # re-read from disk: always the current files
+        if state.qvault is None or state.qvault.root != state.vault_path:
+            state.qvault = engine.Vault(state.vault_path, index=state.use_index)
+        else:
+            state.qvault.refresh()   # always the current files (with --index: only what changed)
+        vault = state.qvault
+        if name == "sql":
+            rows = vault.sql(args["statement"])
+            limit = int(args.get("limit", 200))
+            return {"total": len(rows), "returned": min(len(rows), limit), "rows": rows[:limit]}
         if name == "triples":
             return vault.triples(from_=args.get("from"), type=args.get("type"), to=args.get("to"),
                                  include_superseded=bool(args.get("include_superseded", False)))
@@ -465,6 +500,8 @@ def _query_tool(name: str, args: dict, state: _ServerState) -> Any:
         return {"total": total, "returned": len(rows), "rows": rows}
     except engine.QueryError as exc:
         raise _ToolError(f"VALIDATION_ERROR: {exc}") from exc
+    except __import__("sqlite3").Error as exc:
+        raise _ToolError(f"VALIDATION_ERROR: SQL: {exc}") from exc
 
 
 def _call_tool(name: str, args: dict, state: _ServerState) -> dict:
@@ -529,7 +566,9 @@ def _call_tool(name: str, args: dict, state: _ServerState) -> dict:
         elif name == "check":
             index = state.require_index()
             result = index.check(args.get("path"), target=args.get("target"))
-        elif name in ("query", "triples", "entities"):
+        elif name == "sql" and not state.allow_sql:
+            raise _ToolError("PERMISSION_DENIED: sql is disabled. Restart with --allow-sql.")
+        elif name in ("query", "triples", "entities", "sql"):
             state.require_index()
             result = _query_tool(name, args, state)
         elif name == "list_notes":

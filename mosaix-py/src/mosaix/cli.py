@@ -4,6 +4,9 @@
     mosaix query <vault> [QUERY] [--filter JSON] [--fields a,b] [--order-by [-]col] [--limit N] [--json|--count]
     mosaix triples <vault> [--from X] [--type T] [--to Y] [--json]
     mosaix entities <vault> [--type T] [--json]
+    mosaix index <vault> [--rebuild]
+    mosaix sql <vault> "SELECT …" [--json]
+    mosaix search <vault> TEXT [--in QUERY] [--limit N] [--json]
 """
 from __future__ import annotations
 
@@ -57,11 +60,28 @@ def main() -> None:
     en.add_argument("--type", default=None)
     en.add_argument("--json", action="store_true")
 
+    ix = sub.add_parser("index", help="Build or refresh the query index (.mosaix/index.sqlite)")
+    ix.add_argument("vault", type=Path)
+    ix.add_argument("--rebuild", action="store_true", help="Drop the cache and read every file again")
+
+    sq = sub.add_parser("sql", help="Read-only SQL on the index (refreshed first)")
+    sq.add_argument("vault", type=Path)
+    sq.add_argument("statement")
+    sq.add_argument("--json", action="store_true")
+
+    se = sub.add_parser("search", help="Ranked full-text search on the index (BM25)")
+    se.add_argument("vault", type=Path)
+    se.add_argument("text")
+    se.add_argument("--in", dest="within", default=None, metavar="QUERY", help="only notes matching this query")
+    se.add_argument("--limit", type=int, default=20)
+    se.add_argument("--fields", default="")
+    se.add_argument("--json", action="store_true")
+
     args = parser.parse_args()
     if args.command is None:
         parser.print_help()
         sys.exit(0)
-    if args.command in ("query", "triples", "entities"):
+    if args.command in ("query", "triples", "entities", "index", "sql", "search"):
         sys.exit(_query_commands(args))
 
     # command == "check"
@@ -121,7 +141,29 @@ def _table(rows: list[dict]) -> str:
 
 def _query_commands(args) -> int:
     from .query import QueryError, Vault, canonical, parse
+    import sqlite3
     try:
+        if args.command in ("index", "sql", "search"):
+            vault = Vault(args.vault, index=True)
+            if args.command == "index":
+                if args.rebuild:
+                    vault.refresh(rebuild=True)
+                st = vault.index.stats
+                print(f"{vault.index.path}: {len(vault)} notes "
+                      f"({st['read']} read, {st['unchanged']} unchanged, {st['removed']} removed)"
+                      + ("" if vault.index.fts else "; full-text search unavailable (no FTS5)"))
+                return 0
+            if args.command == "sql":
+                rows = vault.sql(args.statement)
+            else:
+                fields = [f.strip() for f in args.fields.split(",") if f.strip()]
+                rows = vault.search(args.text, parse(args.within) if args.within else None,
+                                    limit=args.limit, fields=fields)
+            if args.json:
+                print(_json.dumps(rows, ensure_ascii=False, indent=2, default=str))
+            else:
+                print(_table(rows))
+            return 0
         vault = Vault(args.vault)
         if args.command == "triples":
             rows = vault.triples(from_=args.from_, type=args.type, to=args.to)
@@ -148,7 +190,7 @@ def _query_commands(args) -> int:
                 return 0
             fields = [f.strip() for f in args.fields.split(",") if f.strip()]
             rows = vault.query(query, fields=fields, order_by=args.order_by, limit=args.limit)
-    except (QueryError, ValueError, FileNotFoundError, KeyError) as exc:
+    except (QueryError, ValueError, FileNotFoundError, KeyError, sqlite3.Error, RuntimeError) as exc:
         print(f"mosaix {args.command}: {exc}", file=sys.stderr)
         return 2
     if args.json:

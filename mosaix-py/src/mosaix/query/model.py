@@ -177,45 +177,65 @@ def _record(p: Path, rel: str, fm: dict | None, body: str, is_meta: bool) -> Rec
     )
 
 
+def note_files(root: Path) -> list[tuple[Path, str, bool]]:
+    """The note files of a vault: (path, rel, is_meta), outside the excluded folders."""
+    out = []
+    for p in sorted(root.rglob("*.md")):
+        parts = p.relative_to(root).parts
+        if any(part in _audit.EXCLUDED_DIRS for part in parts[:-1]):
+            continue
+        is_meta = p.stem.lower() in _audit.META_NAMES or any(x.lower() in _audit.META_DIRS for x in parts[:-1])
+        out.append((p, "/".join(parts), is_meta))
+    return out
+
+
+def read_file(p: Path) -> tuple[dict | None, str] | None:
+    try:
+        text = p.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+    return _audit.parse_frontmatter(text)
+
+
+def read_raw(root: Path) -> dict[str, tuple]:
+    raw = {}
+    for p, rel, is_meta in note_files(root):
+        parsed = read_file(p)
+        if parsed is not None:
+            raw[rel] = (parsed[0], parsed[1], is_meta)
+    return raw
+
+
 class VaultData:
     """Every note of a vault loaded as records, with the meta note's declarations."""
 
-    def __init__(self, root: Path | str) -> None:
+    def __init__(self, root: Path | str, raw: dict[str, tuple] | None = None) -> None:
+        """`raw` (rel → (frontmatter as parsed, body, is_meta)) lets a cache skip reading and
+        parsing the files; without it the vault is read from disk."""
         self.root = Path(root)
         self.records: dict[str, Record] = {}
         self.meta: dict = {}
         self._by_id: dict[str, str] = {}
         self._by_stem: dict[str, list[str]] = {}
         self._by_path: dict[str, str] = {}
-        self._load()
+        self._build(raw if raw is not None else read_raw(self.root))
 
     # ── loading ────────────────────────────────────────────────────────────
-    def _load(self) -> None:
-        files = []
-        for p in sorted(self.root.rglob("*.md")):
-            parts = p.relative_to(self.root).parts
-            if any(part in _audit.EXCLUDED_DIRS for part in parts[:-1]):
-                continue
-            is_meta = p.stem.lower() in _audit.META_NAMES or any(x.lower() in _audit.META_DIRS for x in parts[:-1])
-            files.append((p, "/".join(parts), is_meta))
-        raw: dict[str, tuple] = {}
-        for p, rel, is_meta in files:
-            try:
-                text = p.read_text(encoding="utf-8", errors="replace")
-            except OSError:
-                continue
-            fm, body = _audit.parse_frontmatter(text)
-            raw[rel] = (p, fm, body, is_meta)
-            if is_meta and fm and "mosaix" in fm and not self.meta:
+    def _build(self, raw: dict[str, tuple]) -> None:
+        for rel in sorted(raw):
+            fm, _body, is_meta = raw[rel]
+            if is_meta and fm and "mosaix" in fm:
                 self.meta = fm
+                break
         aliases = self.meta.get("aliases") if isinstance(self.meta.get("aliases"), dict) else {}
         payload = tuple(str(x) for x in _as_list(self.meta.get("payload")))
-        for rel, (p, fm, body, is_meta) in raw.items():
+        for rel in sorted(raw):
+            fm, body, is_meta = raw[rel]
             if payload and rel.startswith(payload):
                 continue
             if fm is not None:
-                fm = _audit.normalise(fm, aliases)
-            self.records[rel] = _record(p, rel, fm, body, is_meta)
+                fm = _audit.normalise(dict(fm), aliases)
+            self.records[rel] = _record(self.root / rel, rel, fm, body, is_meta)
         # indexes; a superseded copy may share its id with the current note: the current one wins
         for rel, r in sorted(self.records.items(), key=lambda kv: kv[1].superseded):
             if r.id and r.id not in self._by_id:
