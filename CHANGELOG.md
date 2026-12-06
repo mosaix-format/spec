@@ -1,8 +1,8 @@
 # Changelog — Mosaix Format
 
-## Library and MCP server 2.1.0 — 2026-12-06 (queryable vault, RFC 0002); spec 2.1 still a draft
+## 2.1.0 — 2026-12-06 (queryable vault, RFC 0002)
 
-`mosaix-format` 2.1.0 on PyPI and `mosaix-mcp` 2.1.0 add the query engine. Nothing in the 2.0 checker changes: a vault keeps its verdict. Spec text: draft `Mosaix-Format-v2.1.en.md` / `.it.md` (MINOR): §4.1 query model, `criterion.filters` as a query, the note-to-note relation form. `spec.yaml` and the site follow at release.
+`mosaix-format` 2.1.0 on PyPI and `mosaix-mcp` 2.1.0 add the query engine. Nothing in the 2.0 checker changes: a vault keeps its verdict. Specification: `Mosaix-Format-v2.1.en.md` (normative) and `.it.md` (MINOR, GOVERNANCE §1): §4.1 query model, `criterion.filters` as a query, the note-to-note relation form. `spec.yaml` (`query_model`), the site and `llms-full.txt` are at 2.1.
 
 - **RFC 0002** (`rfcs/0002-queryable-vault.md`): data model (notes, tags, entities, relations, links), JSON filter semantics, index as a disposable cache, surfaces.
 - **Library:** `mosaix.Vault` with `query`, `records`, `count`, `triples`, `entities`, `dossier_query`; one-line syntax (`mosaix.query.parse`). Reads with the reference checker's parser, so it sees what the checker sees. CLI `mosaix query`, `triples`, `entities`.

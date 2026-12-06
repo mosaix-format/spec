@@ -6,7 +6,7 @@
 <title>Mosaix Format — Specification 1.3</title>
 <meta name="description" content="The Mosaix Format specification, version 1.3: the note, the core keys, links and the graph, vault structure, composed documents and dossiers, the seven rules and one agent recommendation, conformance, and reference material.">
 <link rel="canonical" href="https://mosaixformat.org/spec.html">
-<link rel="alternate" type="text/markdown" href="Mosaix-Format-v2.0.en.md" title="Specification (Markdown)">
+<link rel="alternate" type="text/markdown" href="Mosaix-Format-v2.1.en.md" title="Specification (Markdown)">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="stylesheet" href="fonts/plex.css">
 <style>
@@ -96,7 +96,7 @@
 <nav class="top">
   <a class="brand" href="index.html" aria-label="Mosaix home"><svg viewBox="0 0 100 100" aria-hidden="true"><g fill="currentColor"><polygon transform="translate(31 31) rotate(41)" points="-15,-13 13,-15 15,13 -13,15"/><polygon transform="translate(69 30) rotate(47)" points="-12,-13 13,-12 12,13 -13,12"/><polygon transform="translate(30 69) rotate(44)" points="-13,-12 12,-13 13,12 -12,13"/></g><polygon transform="translate(70 70) rotate(49)" points="-14,-14 14,-13 13,14 -14,13" fill="none" stroke="currentColor" stroke-width="4"/></svg>mosaix</a>
   <ul><li><a href="index.html">Format</a></li><li><a class="on" href="spec.html">Specification</a></li><li><a href="#checker">Check a vault</a></li><li><a href="https://github.com/mosaix-format/spec">GitHub ↗</a></li></ul>
-  <span class="ver">v2.0 · 2026-12</span>
+  <span class="ver">v2.1 · 2026-12</span>
 </nav>
 
 <div class="layout">
@@ -115,9 +115,10 @@
   <a class="sub" href="#s33">3.3 Domain keys</a>
   <a class="sub" href="#s34">3.4 Note types</a>
   <a href="#s4">4 · Links and the graph</a>
+  <a class="sub" href="#s41">4.1 Query model <b style="color:var(--gold)">new</b></a>
   <a href="#s5">5 · Vault structure</a>
   <a href="#s6">6 · Composed documents</a>
-  <a class="sub" href="#s61">6.1 Dossiers <b style="color:var(--gold)">new</b></a>
+  <a class="sub" href="#s61">6.1 Dossiers</a>
   <a href="#s7">7 · Rules R1–R7</a>
   <a href="#s8">8 · Out of scope</a>
   <a href="#s9">9 · Host profile: Obsidian</a>
@@ -142,12 +143,12 @@
   <a href="#compared">Compared with</a>
   <a href="#faq">FAQ</a>
   <a href="#license">License</a>
-  <div class="lang"><a class="on" href="#">EN</a><a href="Mosaix-Format-v2.0.it.md" download title="Traduzione di cortesia (Markdown)">IT ↓</a></div>
-  <div class="dl"><a href="audit_reference.py" download>audit_reference.py</a><a href="spec.yaml" download>spec.yaml</a><a href="Mosaix-Format-v2.0.en.md" download>Specification (Markdown)</a><a href="Mosaix-Format-v1.3.en.md" download>1.3 (Markdown)</a><a href="mosaix-example-vault.zip" download>Example vault (.zip)</a><a href="mosaix-bakery-vault.zip" download>Second example: a bakery (.zip)</a><a href="badge.svg" download>Conformance badge (.svg)</a></div>
+  <div class="lang"><a class="on" href="#">EN</a><a href="Mosaix-Format-v2.1.it.md" download title="Traduzione di cortesia (Markdown)">IT ↓</a></div>
+  <div class="dl"><a href="audit_reference.py" download>audit_reference.py</a><a href="spec.yaml" download>spec.yaml</a><a href="Mosaix-Format-v2.1.en.md" download>Specification (Markdown)</a><a href="Mosaix-Format-v2.0.en.md" download>2.0 (Markdown)</a><a href="Mosaix-Format-v1.3.en.md" download>1.3 (Markdown)</a><a href="mosaix-example-vault.zip" download>Example vault (.zip)</a><a href="mosaix-bakery-vault.zip" download>Second example: a bakery (.zip)</a><a href="badge.svg" download>Conformance badge (.svg)</a></div>
 </aside>
 
 <article class="doc">
-  <div class="meta">Mosaix Format · Specification and reference · v2.0.0 · 2026-12-05 · CC BY-SA 4.0 · English is normative</div>
+  <div class="meta">Mosaix Format · Specification and reference · v2.1.0 · 2026-12-06 · CC BY-SA 4.0 · English is normative</div>
   <h1>Mosaix Format</h1>
   <p class="lede">A file-level format for knowledge vaults made of atomic, self-describing notes. Machines retrieve one note at a time and have enough context to act. People read many notes as one document. Nothing is silently lost.</p>
 
@@ -197,7 +198,7 @@ my-vault/
 
   <!-- ================= SPEC ================= -->
   <h2 id="s0"><span class="no">§0</span>Status of this document</h2>
-  <p>This document specifies the <b>Mosaix Format</b>, version 2.0.0. The name comes from the mosaic: every note is a tile that stands on its own, and the picture exists only in the whole. It is licensed under CC BY-SA 4.0: you may copy, adapt and redistribute it, including commercially, provided you credit the author and release derivatives under the same license. The name "Mosaix Format" and its version numbering are part of the specification: a vault may claim conformance to "Mosaix 1.3" only if it satisfies §10.</p>
+  <p>This document specifies the <b>Mosaix Format</b>, version 2.1.0. The name comes from the mosaic: every note is a tile that stands on its own, and the picture exists only in the whole. It is licensed under CC BY-SA 4.0: you may copy, adapt and redistribute it, including commercially, provided you credit the author and release derivatives under the same license. The name "Mosaix Format" and its version numbering are part of the specification: a vault may claim conformance to "Mosaix 1.3" only if it satisfies §10.</p>
   <p>The key words <span class="kw">MUST</span>, <span class="kw">MUST NOT</span>, <span class="kw">SHOULD</span>, <span class="kw">SHOULD NOT</span> and <span class="kw">MAY</span> are to be interpreted as described in RFC 2119.</p>
 
   <h2 id="s1"><span class="no">§1</span>Purpose</h2>
@@ -300,6 +301,40 @@ See [[Coatings consolidation 2025]] and [[Strategic scenarios]].</pre>
     <li>The notes, their <code>entities</code>, <code>relations</code> and wikilinks together form the vault graph. The graph is derived from files; it is never the source of truth.</li>
   </ul>
 
+  <h3 id="s41">4.1 The vault as a database (query model) <span class="req">new in 2.1</span></h3>
+  <p>A vault can be queried like a database without leaving the files. This section fixes <b>what a query means</b>, so that every tool returns the same notes for the same query. How a tool evaluates it (scanning files, an index, a database) is out of scope (§8); an index is a cache that can be deleted without losing anything.</p>
+  <p><b>Data model.</b> After aliases are resolved, a vault is read as five relations:</p>
+  <div class="tw"><table>
+    <tr><th>Relation</th><th>One row per</th><th>Columns</th></tr>
+    <tr><td>notes</td><td>note outside <code>_inbox/</code>, <code>_private/</code> and payload folders</td><td><code>id</code>, path, <code>title</code>, <code>type</code>, <code>status</code>, <code>updated</code>, <code>as_of</code>, <code>origin</code>, <code>question</code>, <code>summary</code>, <code>keywords</code>, <code>tags</code>, <code>rev</code>, whether <code>rev</code> matches the body, whether the note is superseded, and every other frontmatter key (domain keys included)</td></tr>
+    <tr><td>tags</td><td>note and tag</td><td>a hierarchical tag also yields its prefixes: <code>dossier/client</code> → <code>dossier</code></td></tr>
+    <tr><td>entities</td><td>note and entity</td><td><code>name</code>, <code>type</code> (canonical)</td></tr>
+    <tr><td>relations</td><td>note and relation</td><td><code>from</code>, <code>type</code>, <code>to</code></td></tr>
+    <tr><td>links</td><td>resolved link</td><td>source and target note</td></tr>
+  </table></div>
+  <p>An <b>entity is identified by its name</b> across the vault, ignoring case and surrounding spaces. A relation written <code>{target, type}</code> has <code>from</code> = the note itself and <code>to</code> = the target note, and its target counts as a link. Superseded notes (R7) are left out of every query unless it asks for them.</p>
+  <p><b>Filters.</b> A query is a map; every key present must hold (AND), and the values listed under one key are alternatives (OR):</p>
+  <div class="tw"><table>
+    <tr><th>Key</th><th>Selects the notes</th></tr>
+    <tr><td>types</td><td>whose <code>type</code> is one of the values</td></tr>
+    <tr><td>tags</td><td>carrying one of the tags (or a tag under it)</td></tr>
+    <tr><td>folders · paths</td><td>under one of the folders · named by path, file name or <code>id</code></td></tr>
+    <tr><td>entities · entity_types</td><td>naming one of the entities · an entity of one of the types</td></tr>
+    <tr><td>documents</td><td>naming one of the source documents (an entity of type <code>document</code>)</td></tr>
+    <tr><td>relations</td><td>carrying a relation matching one of the patterns <code>{from?, type?, to?}</code></td></tr>
+    <tr><td>links_to · linked_from</td><td>linking one of the notes · linked by one of the notes</td></tr>
+    <tr><td>where</td><td><code>{column: value}</code> or <code>{column: {op: value}}</code> with <code>=</code> <code>!=</code> <code>&lt;</code> <code>&lt;=</code> <code>&gt;</code> <code>&gt;=</code> <code>in</code> <code>exists</code> <code>contains</code>. Equality ignores case; dates compare as <code>YYYY-MM-DD</code> and a value that is not a date never satisfies a date comparison; numbers compare as numbers; a list column matches if any value does</td></tr>
+    <tr><td>text</td><td>where every word appears in the title, summary, question, keywords or body</td></tr>
+    <tr><td>stale</td><td>whose <code>rev</code> does (or does not) match the body</td></tr>
+    <tr><td>include_superseded</td><td>also superseded notes, when true</td></tr>
+  </table></div>
+  <p>A key or operator not in this table is an error, never an empty condition. Ranking, ordering and limits are tool options, not part of the meaning of a query. <b>Graph:</b> <i>triples</i> (relations matching <code>{from?, type?, to?}</code>) and <i>neighbourhood</i> (what is reachable from a note or an entity within a number of hops, over relations, mentions and links). The reference implementation passes the query corpus in <code>tests/query/</code>.</p>
+  <pre>pip install mosaix-format
+mosaix query path/to/vault 'type:decision entity:"Northline Foods" status:sourced as_of>=2026-01-01'
+mosaix query path/to/vault --filter '{"relations": [{"type": "supplies"}]}' --json
+mosaix neighbours path/to/vault "Forno Vialetto" --via relations
+mosaix index path/to/vault &amp;&amp; mosaix search path/to/vault "valve price"</pre>
+
   <h2 id="s5"><span class="no">§5</span>Vault structure</h2>
   <h3>5.1 Free layout, reserved names</h3>
   <p>Folders are free. Numbered prefixes (<code>00-Index</code>, <code>01-Azienda</code>, …) are a common convention and are read as a <b>reading order</b>, not a build order. Four folder names are reserved:</p>
@@ -366,7 +401,7 @@ Read the five fragments in order. ![[Coatings consolidation 2025]] …</pre>
     <tr><th>Key</th><th>Type</th><th>Meaning</th></tr>
     <tr><td>dossier.kind</td><td>string</td><td>what the dossier gathers around: a <b>free</b> word chosen by the owner or by the model</td></tr>
     <tr><td>dossier.criterion.description</td><td>string</td><td>the rule of membership in natural language, written so that it holds for notes that do not exist yet</td></tr>
-    <tr><td>dossier.criterion.filters</td><td>map (optional)</td><td>machine filters, all of which must hold: <code>folders</code>, <code>types</code>, <code>entities</code>, <code>documents</code></td></tr>
+    <tr><td>dossier.criterion.filters</td><td>map (optional)</td><td>machine filters: a query (<a href="#s41">§4.1</a>), all of whose keys must hold. 1.3 defined <code>folders</code>, <code>types</code>, <code>entities</code>, <code>documents</code>; every §4.1 key may be used</td></tr>
     <tr><td>dossier.basis</td><td>enum</td><td><code>document</code> (automatic, one per source document) · <code>model</code> (proposed by an automated process, approved by a person) · <code>owner</code> (made by a person). Called <code>origin</code> until 1.3; still read inside the <code>dossier</code> map, with a warning (W012), so that it is not confused with the note-level <code>origin</code> of §3.1</td></tr>
     <tr><td>members</td><td>list of note titles</td><td>the notes that answer the criterion, as last computed</td></tr>
     <tr><td>added · excluded</td><td>lists (optional)</td><td>notes a person added or took out by hand</td></tr>
@@ -419,7 +454,7 @@ members_rev: 3f9c1a0b77e2
   <ul>
     <li>how <code>summary</code>, <code>keywords</code>, <code>entities</code>, <code>relations</code>, <code>links</code> are generated (enrichment);</li>
     <li>how documents are turned into notes (ingest, splitting, deduplication);</li>
-    <li>how notes are retrieved for a task (search, ranking, embeddings, context budgets);</li>
+    <li>how notes are retrieved for a task (search, ranking, embeddings, context budgets) and how queries are evaluated (indexes, databases); which notes a query selects is defined in <a href="#s41">§4.1</a>;</li>
     <li>how composed documents are edited, paginated or printed (editors);</li>
     <li>how the vault is exposed to agents (MCP tools, APIs) or synchronised (git, mirrors);</li>
     <li>how the graph is visualised.</li>
@@ -458,6 +493,7 @@ members_rev: 3f9c1a0b77e2
 
   <h2 id="s11"><span class="no">§11</span>Versioning of this specification</h2>
   <p>Versions follow <code>MAJOR.MINOR.PATCH</code>. A MINOR version may add optional keys, note types or warnings; it never turns a conformant vault into a non-conformant one. A MAJOR version may. Vaults <span class="kw">SHOULD</span> state the version they target in their meta note (<code>mosaix: "1.3"</code>).</p>
+  <div class="note"><b>Added in 2.1.0</b> (<a href="https://github.com/mosaix-format/spec/blob/main/rfcs/0002-queryable-vault.md">RFC 0002</a>): the query model (<a href="#s41">§4.1</a>), <code>criterion.filters</code> as a query, and the note-to-note relation form <code>{target, type}</code>. Nothing that was conformant stops being so.</div>
   <div class="note"><b>Changed in 2.0.0</b> (<a href="https://github.com/mosaix-format/spec/blob/main/rfcs/0001-mosaix-2.0.md">RFC 0001</a>): <code>id</code> required and unique; <code>question</code>, <code>origin</code> and <code>as_of</code> validated when present; a declared relation vocabulary is closed; <code>dossier.origin</code> renamed <code>dossier.basis</code>. <b>A vault that declares 1.x keeps its 1.x verdict:</b> the checker follows the <code>mosaix:</code> value of the meta note, lists what 2.0 would report, and <code>--target=2.0</code> shows it in full. <code>python mosaix_migrate.py vault --to 2.0</code> does most of the move. Earlier: <code>id</code> (1.1.0); <code>question</code>, <code>origin</code>, <code>as_of</code>, <code>entity_registry</code>, <code>relation_vocabulary</code> (1.2.0); <a href="#s61">dossiers</a> (1.3.0).</div>
 
   <h2 id="s12"><span class="no">§12</span>Provenance</h2>
@@ -648,8 +684,12 @@ jobs:
   <pre>python tests/conformance/run_conformance.py</pre>
 
   <h4 id="mcp-server">Reference MCP server</h4>
-  <p><code>mosaix_mcp/</code> is a minimal MCP server — JSON-RPC 2.0 over stdio — that exposes six tools: <code>read_note</code>, <code>write_note</code>, <code>search</code>, <code>compose</code>, <code>check</code>, <code>list_notes</code>. Writes validate against §10 before persisting. No vector DB, no embedding index, no network: the reference implementation that any agent can talk to.</p>
-  <pre>python -m mosaix_mcp /path/to/vault</pre>
+  <p><code>mosaix_mcp/</code> is a minimal MCP server — JSON-RPC 2.0 over stdio — that exposes six core tools: <code>read_note</code>, <code>write_note</code>, <code>search</code>, <code>compose</code>, <code>check</code>, <code>list_notes</code>, plus dossier tools and, since 2.1, the query tools <code>query</code>, <code>triples</code>, <code>neighbours</code>, <code>entities</code> (<a href="#s41">§4.1</a>; rows, never bodies). Writes validate against §10 before persisting. No vector DB, no network: the reference implementation that any agent can talk to.</p>
+  <pre>python -m mosaix_mcp /path/to/vault
+python -m mosaix_mcp /path/to/vault --index        <span class="k"># keep the query cache in .mosaix/index.sqlite</span></pre>
+
+  <h4 id="query-library">Query library</h4>
+  <p><code>pip install mosaix-format</code> gives the Python library and the <code>mosaix</code> command: <code>check</code>, and since 2.1 <code>query</code>, <code>triples</code>, <code>entities</code>, <code>neighbours</code>, <code>index</code>, <code>search</code>, <code>sql</code>. The optional index (<code>.mosaix/index.sqlite</code>, SQLite with full-text search) is a cache: delete it and nothing is lost.</p>
 
   <h4 id="vault-scaffolding">Vault scaffolding</h4>
   <p><code>mosaix_init.py</code> creates a new vault with the standard structure — <code>_meta/</code>, <code>_synthesis/</code>, <code>_inbox/</code> — a meta note with an empty taxonomy, an open-questions ledger, and a GitHub Actions workflow pre-configured for the checker.</p>
@@ -837,8 +877,8 @@ npx degit mosaix-format/spec/skill/mosaix-audit ~/.claude/skills/mosaix-audit</p
 
   <h2 id="license"><span class="no">REFERENCE</span>License and citation</h2>
   <p>The specification and the reference checker are licensed under <a href="https://creativecommons.org/licenses/by-sa/4.0/" style="text-decoration:underline">CC BY-SA 4.0</a>. Credit "Mosaix Format, Andrea Fiorino". The names "Mosaix" and "SLIM", the tooling that produces, enriches, searches or composes vaults, and any vault content are not covered by this license. Conformance claims ("Mosaix 1.0 conformant") are permitted only for vaults that pass the checks in §10.</p>
-  <pre>Fiorino, A. (2026). Mosaix Format — Specification v2.0.0.
-https://mosaixformat.org — source: mosaix-format/spec@v2.0.0</pre>
+  <pre>Fiorino, A. (2026). Mosaix Format — Specification v2.1.0.
+https://mosaixformat.org — source: mosaix-format/spec@v2.1.0</pre>
   <p>Cite the tagged version, not the page: the tag is immutable, the page follows the latest MINOR. A DOI for each tagged release is planned (see <a href="index.html#next" style="text-decoration:underline">What's next</a>); until then the git tag is the stable reference.</p>
 </article>
 </div>

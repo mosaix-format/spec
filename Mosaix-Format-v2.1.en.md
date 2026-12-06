@@ -1,7 +1,7 @@
 ---
 title: Mosaix Format — Specification v2.1
 version: 2.1.0
-status: draft
+status: published
 updated: 2026-12-06
 license: CC BY-SA 4.0
 author: Andrea Fiorino
@@ -13,7 +13,7 @@ keywords: [knowledge vault, atomic notes, frontmatter, wikilinks, markdown, LLM 
 
 ## 0. Status of this document
 
-This document specifies the **Mosaix Format**, version 2.1.0 (draft, RFC 0002). The name comes from the mosaic: every note is a tile that stands on its own, and the picture exists only in the whole. It is licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/): you may copy, adapt and redistribute it, including commercially, provided you credit the author and release derivatives under the same license. The name "Mosaix Format" and its version numbering are part of the specification: a vault may claim conformance to "Mosaix 1.0" only if it satisfies §10.
+This document specifies the **Mosaix Format**, version 2.1.0. The name comes from the mosaic: every note is a tile that stands on its own, and the picture exists only in the whole. It is licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/): you may copy, adapt and redistribute it, including commercially, provided you credit the author and release derivatives under the same license. The name "Mosaix Format" and its version numbering are part of the specification: a vault may claim conformance to "Mosaix 1.0" only if it satisfies §10.
 
 The key words MUST, MUST NOT, SHOULD, SHOULD NOT and MAY are to be interpreted as described in RFC 2119.
 
@@ -411,6 +411,6 @@ The format was extracted from three vaults in production use (code documentation
 
 ---
 
-**Citing this specification.** Fiorino, A. (2026). *Mosaix Format — Specification v2.0.0*. https://mosaixformat.org — source tag `mosaix-format/spec@v2.0.0`.
+**Citing this specification.** Fiorino, A. (2026). *Mosaix Format — Specification v2.1.0*. https://mosaixformat.org — source tag `mosaix-format/spec@v2.1.0`.
 
-*Mosaix Format v2.0 — a format by SLIM — © 2026 Andrea Fiorino — CC BY-SA 4.0.*
+*Mosaix Format v2.1 — a format by SLIM — © 2026 Andrea Fiorino — CC BY-SA 4.0.*

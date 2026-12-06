@@ -1,8 +1,8 @@
 ---
 title: Mosaix Format — Specifica v2.0
 version: 2.0.0
-status: bozza
-updated: 2026-12-05
+status: pubblicata
+updated: 2026-12-06
 license: CC BY-SA 4.0
 author: Andrea Fiorino
 summary: "Formato a livello di file per vault di conoscenza fatti di note atomiche e autodescrittive, che le macchine recuperano una alla volta e le persone leggono come documenti composti."
