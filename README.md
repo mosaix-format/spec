@@ -6,8 +6,8 @@
 
 Every note is a tile that stands on its own. The picture exists only in the whole.
 
-- Specification (normative, English): [`Mosaix-Format-v1.3.en.md`](Mosaix-Format-v1.3.en.md) — draft of the next major: [`Mosaix-Format-v2.0.en.md`](Mosaix-Format-v2.0.en.md) ([RFC 0001](rfcs/0001-mosaix-2.0.md))
-- Specifica (italiano): [`Mosaix-Format-v1.3.it.md`](Mosaix-Format-v1.3.it.md) — bozza 2.0: [`Mosaix-Format-v2.0.it.md`](Mosaix-Format-v2.0.it.md)
+- Specification (normative, English): [`Mosaix-Format-v2.0.en.md`](Mosaix-Format-v2.0.en.md) ([RFC 0001](rfcs/0001-mosaix-2.0.md)) — previous: [`Mosaix-Format-v1.3.en.md`](Mosaix-Format-v1.3.en.md)
+- Specifica (italiano): [`Mosaix-Format-v2.0.it.md`](Mosaix-Format-v2.0.it.md) — precedente: [`Mosaix-Format-v1.3.it.md`](Mosaix-Format-v1.3.it.md)
 - Machine-readable spec: [`spec.yaml`](spec.yaml) — every CORE key, rule, conformance check and alias in one parseable file
 - Reference conformance checker: [`audit_reference.py`](audit_reference.py) — Python 3.10+, standard library only, read-only, offline
 - Conformance test corpus: [`tests/conformance/`](tests/conformance/) — 51 test cases with expected results and a runner
@@ -58,7 +58,7 @@ python audit_reference.py /path/to/vault --verbose --exclude=exports/
 python audit_reference.py /path/to/vault --json > report.json
 ```
 
-Exit code 0 means conformant. Errors and warnings map to §10 of the specification. The checker validates against the version the vault declares in its meta note (`mosaix: "1.3"` → 1.x rules, and it lists what 2.0 would report); `--target=2.0` checks a 1.x vault against the 2.0 draft. The checker reads the vault from disk, writes nothing and opens no network connection.
+Exit code 0 means conformant. Errors and warnings map to §10 of the specification. The checker validates against the version the vault declares in its meta note (`mosaix: "1.3"` → 1.x rules, and it lists what 2.0 would report); `--target=2.0` checks a 1.x vault against 2.0. The checker reads the vault from disk, writes nothing and opens no network connection.
 
 ## Start a new vault
 

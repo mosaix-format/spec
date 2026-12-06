@@ -1,8 +1,8 @@
 ---
 title: Mosaix Format — Specification v2.0
 version: 2.0.0
-status: draft
-updated: 2026-12-05
+status: published
+updated: 2026-12-06
 license: CC BY-SA 4.0
 author: Andrea Fiorino
 summary: "A file-level format for knowledge vaults made of atomic, self-describing notes that machines can retrieve one at a time and humans can read as composed documents."
