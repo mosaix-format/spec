@@ -1,13 +1,21 @@
-# GitHub repository topics — set by hand in Settings → Topics
+# GitHub repository topics — as set in Settings → About → Topics on 2026-12-06 (max 20)
 markdown
-obsidian
-knowledge-management
-personal-knowledge-management
-llm
-rag
-agents
-specification
 frontmatter
 yaml
-zettelkasten
+specification
+knowledge-base
+knowledge-graph
+knowledge-management
+personal-knowledge-management
 second-brain
+zettelkasten
+obsidian
+llm
+rag
+ai-agents
+mcp
+model-context-protocol
+sqlite
+query-engine
+python
+agents

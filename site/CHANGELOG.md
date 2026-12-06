@@ -1,5 +1,16 @@
 # Changelog — Mosaix Format
 
+## mosaix-format 2.1.1 — 2026-12-06 (packaging, license and docs, no format change)
+
+The specification stays at 2.1.0; nothing the checker or the query engine reports changes.
+
+- **PyPI metadata:** description, keywords, classifiers and project URLs (homepage, docs, source, issues, changelog); the PyPI page README now starts with `pip install mosaix-format` and uses absolute links (it pointed to a wrong domain).
+- **README:** rewritten around the quickstart and the queryable vault; current badges (PyPI, Python, spec 2.1, CI); MCP client configuration; the Action example points to `@v2.1.0`.
+- **Community files:** `CODE_OF_CONDUCT.md`, `SECURITY.md`, a bug report form and a "Built with Mosaix" form; `CONTRIBUTING.md` and the PR template name the current spec file and the test commands.
+- **License:** the tools (library, CLI, MCP server, `mosaix_init.py`, `mosaix_migrate.py`, skills) are MIT; `audit_reference.py` is CC BY-SA 4.0 or MIT at your choice. The specification stays CC BY-SA 4.0.
+- **README demo:** an animated terminal demo (`.github/assets/mosaix-demo.gif`) and a "Why Mosaix" comparison.
+- **Site:** landing page lists 2.1 and the library on PyPI, JSON-LD structured data, `spec.html` title and Open Graph tags at 2.1, sitemap with the 2.x files, `llms.txt` with the library.
+
 ## 2.1.0 — 2026-12-06 (queryable vault, RFC 0002)
 
 `mosaix-format` 2.1.0 on PyPI and `mosaix-mcp` 2.1.0 add the query engine. Nothing in the 2.0 checker changes: a vault keeps its verdict. Specification: `Mosaix-Format-v2.1.en.md` (normative) and `.it.md` (MINOR, GOVERNANCE §1): §4.1 query model, `criterion.filters` as a query, the note-to-note relation form. `spec.yaml` (`query_model`), the site and `llms-full.txt` are at 2.1.

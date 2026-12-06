@@ -6,7 +6,7 @@ The specification changes through this repository, in this order.
 
 1. **Open an issue** describing the case the current text gets wrong: a note, a vault excerpt, or a checker result that does not match the intent. Use the *RFC* issue template for spec changes (see [GOVERNANCE.md §2](GOVERNANCE.md#2-rfc-process)); use the *Specification change* issue form for smaller clarifications. Issues without a concrete case are usually closed as questions.
 2. **Discuss.** Most changes are a clarification, an example, or a new warning. Anything that would make a conformant vault non-conformant is a MAJOR change and waits (see [GOVERNANCE.md §1](GOVERNANCE.md#1-versioning-policy-semver) and §11 of the specification).
-3. **Pull request** against `Mosaix-Format-v1.0.en.md`. English is normative; the Italian file follows in the same PR or a later one. Add a line to `CHANGELOG.md`. If a conformance check changes, change `audit_reference.py` in the same PR and make sure `example-vault/` still passes:
+3. **Pull request** against the current English file (today `Mosaix-Format-v2.1.en.md`). English is normative; the Italian file follows in the same PR or a later one. Add a line to `CHANGELOG.md`. If a conformance check changes, change `audit_reference.py` in the same PR and make sure `example-vault/` still passes:
 
    ```
    python example-vault/export_vault.py
@@ -28,19 +28,32 @@ State in the pull request which of the three the change is. If in doubt, ask in 
 
 ## Language
 
-English is the normative text. Every change lands in `Mosaix-Format-v1.0.en.md` first; other languages are courtesy translations and never diverge in meaning from the English file.
+English is the normative text. Every change lands in the current English file first; other languages are courtesy translations and never diverge in meaning from the English file.
 
 ## Translations
 
-Translations are welcome as `Mosaix-Format-v1.0.<lang>.md`, where `<lang>` is a two-letter ISO 639-1 code. Open the file with the same courtesy banner the Italian file uses, translated into the target language:
+Translations are welcome as `Mosaix-Format-vX.Y.<lang>.md`, where `<lang>` is a two-letter ISO 639-1 code. Open the file with the same courtesy banner the Italian file uses, translated into the target language:
 
-> Courtesy translation. In case of discrepancy, the English version (`Mosaix-Format-v1.0.en.md`) prevails.
+> Courtesy translation. In case of discrepancy, the English version (`Mosaix-Format-vX.Y.en.md`) prevails.
 
 Keep section numbers, key names, note types, status values and rule identifiers (R1–R7, plus recommendation R8) as they are in the English file: they are part of the format, not of the prose.
 
+## Code: checker, library, MCP server
+
+Bugs and improvements in the tools are welcome without an RFC. Use the *Bug report* issue form for a wrong result, and say which tool and version.
+
+```bash
+git clone https://github.com/mosaix-format/spec && cd spec
+pip install -e mosaix-py pytest
+python -m pytest mosaix-py/tests mosaix_mcp/tests       # library and MCP server
+python tests/run_conformance.py                         # checker against the conformance corpus (51 cases)
+```
+
+Keep the tools standard-library only. `audit_reference.py` is vendored, byte for byte, as `mosaix-py/src/mosaix/_audit.py`, `mosaix_mcp/_audit.py` and `skill/mosaix-audit/scripts/`: copy it to all of them when it changes (a test checks it).
+
 ## What this repository is not
 
-The specification defines files, not software (§8). Pull requests that add tooling for producing, enriching, searching, composing or serving vaults belong elsewhere. The only code here is the reference checker, and it stays read-only, offline and standard-library only.
+The specification defines files, not software (§8). The tools here are reference implementations: the checker stays read-only and offline, the library and the MCP server stay dependency-free. Larger products that produce, enrich, search or compose vaults belong in their own repositories; tell us about them in an issue and we can link them.
 
 ## License
 

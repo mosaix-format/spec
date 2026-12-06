@@ -3,3 +3,6 @@ contact_links:
   - name: Frequently asked questions
     url: https://mosaixformat.org/spec.html#faq
     about: Questions about reading or applying the specification are answered here first.
+  - name: Read the specification
+    url: https://mosaixformat.org/spec.html
+    about: The normative text, version 2.1, with the query model in §4.1.
