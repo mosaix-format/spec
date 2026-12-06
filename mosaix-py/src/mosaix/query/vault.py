@@ -148,6 +148,97 @@ class Vault:
                     row["notes"].append(r.path)
         return sorted(acc.values(), key=lambda x: (-len(x["notes"]), x["name"].casefold()))
 
+    def neighbours(self, start: str, depth: int = 1, via: list[str] | None = None,
+                   types: list[str] | None = None, limit: int = 200,
+                   include_superseded: bool = False) -> dict:
+        """What is reachable from a note or an entity within `depth` hops (1–3, RFC 0002 §4).
+
+        Edges: `relations` (typed), `mentions` (a note names an entity) and `links` (a note links a
+        note). A name that is a note (by path, file name, id or unique title) stands for that note,
+        so an entity named like a note and the note are one node. `types` keeps only
+        those relation types. Each result carries the shortest path that reached it."""
+        if not 1 <= int(depth) <= 3:
+            raise QueryError("depth must be 1, 2 or 3")
+        via_set = set(via or (["relations"] if types else ["relations", "mentions", "links"]))
+        bad = via_set - {"relations", "mentions", "links"}
+        if bad:
+            raise QueryError(f"unknown edge kind(s) {sorted(bad)}; allowed: relations, mentions, links")
+        want_types = {t.strip().lower() for t in types} if types else None
+        live = {r.path: r for r in self.data if include_superseded or not r.superseded}
+        names: dict[str, str] = {}
+        adj: dict[tuple, list[tuple]] = {}
+
+        by_title: dict[str, list[str]] = {}
+        for p_, r_ in live.items():
+            by_title.setdefault(norm_name(r_.title), []).append(p_)
+
+        def node_for(name: str) -> tuple:
+            """A name that is a note (path, file name, id, or a title no other note shares) is that
+            note; any other name is an entity."""
+            rel = self.data.resolve(name)
+            if rel not in live:
+                cands = by_title.get(norm_name(name), [])
+                rel = cands[0] if len(cands) == 1 else None
+            if rel is not None:
+                return ("note", rel)
+            k = norm_name(name)
+            names.setdefault(k, name)
+            return ("entity", k)
+
+        def edge(a: tuple, b: tuple, label: str, note: str) -> None:
+            adj.setdefault(a, []).append((b, label, "out", note))
+            adj.setdefault(b, []).append((a, label, "in", note))
+
+        for r in live.values():
+            me = ("note", r.path)
+            if "mentions" in via_set:
+                for e in r.entities:
+                    n_ = node_for(e.name)
+                    if n_ != me:
+                        edge(me, n_, "mentions", r.path)
+            if "links" in via_set:
+                for d in r.links:
+                    if d in live and d != r.path:
+                        edge(me, ("note", d), "links", r.path)
+            if "relations" in via_set:
+                for x in r.relations:
+                    if want_types and x.type not in want_types:
+                        continue
+                    a = me if x.note_level else node_for(x.from_)
+                    b = node_for(x.to)
+                    if a != b:
+                        edge(a, b, x.type, r.path)
+        origin = node_for(start)
+        if origin[0] == "entity" and origin not in adj:
+            raise KeyError(f"no note or entity named {start!r}")
+
+        def label(n: tuple) -> str:
+            return live[n[1]].title if n[0] == "note" else names[n[1]]
+
+        seen = {origin: []}
+        frontier = [origin]
+        for d in range(1, int(depth) + 1):
+            nxt = []
+            for n in frontier:
+                for m, lab, direction, note in adj.get(n, []):
+                    if m in seen:
+                        continue
+                    step = {"from": label(n), "edge": lab, "dir": direction, "to": label(m), "note": note}
+                    seen[m] = seen[n] + [step]
+                    nxt.append(m)
+            frontier = nxt
+        results = []
+        for n, path in seen.items():
+            if n == origin:
+                continue
+            row = {"kind": n[0], "name": label(n), "depth": len(path), "path": path}
+            if n[0] == "note":
+                row["note"] = n[1]
+            results.append(row)
+        results.sort(key=lambda x: (x["depth"], x["kind"], x["name"].casefold()))
+        return {"start": {"kind": origin[0], "name": label(origin)}, "total": len(results),
+                "results": results[:limit]}
+
     # ── dossiers ───────────────────────────────────────────────────────────
     def dossier_query(self, path: str) -> dict:
         """The query a dossier's `criterion.filters` stands for (RFC 0002 §3, spec §6.1)."""

@@ -302,6 +302,7 @@ The reference server adds three read tools that evaluate the query model of RFC 
 |---|---|---|
 | `query` | `filter` (JSON filter: `types`, `tags`, `folders`, `entities`, `entity_types`, `documents`, `paths`, `relations`, `links_to`, `linked_from`, `where`, `text`, `stale`, `include_superseded`) or `q` (one-line syntax); `fields`, `order_by`, `limit` (default 50) | `{total, returned, rows: [{path, title, …fields}]}`. Never bodies. |
 | `triples` | `from`, `type`, `to`, `include_superseded` (all optional) | `[{from, type, to, from_type, to_type, note}]` |
+| `neighbours` | `start` (note or entity), `depth` 1–3, `via` (`relations`·`mentions`·`links`), `types`, `limit` | `{start, total, results: [{kind, name, depth, path: [{from, edge, dir, to, note}], note?}]}` |
 | `entities` | `type`, `limit` | `[{name, types, notes}]`: entities are identified by name across notes |
 
 With `--allow-sql` the server also lists `sql` (`statement`, `limit`): read-only SQL on the index tables. It is off by default because it couples an agent to the index layout, which is not part of the format.

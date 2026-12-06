@@ -289,6 +289,25 @@ TOOLS = [
         },
     },
     {
+        "name": "neighbours",
+        "description": (
+            "What is reachable from a note or an entity within depth hops (1-3): entities and notes, each with "
+            "the shortest path that reached it. Edges: relations (typed), mentions (a note names an entity), "
+            "links (a note links a note). 'Everything within two hops of X', 'what depends on Y'."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "start": {"type": "string", "description": "Note (path, name or id) or entity name; a note wins if both exist"},
+                "depth": {"type": "integer", "default": 1, "minimum": 1, "maximum": 3},
+                "via": {"type": "array", "items": {"type": "string", "enum": ["relations", "mentions", "links"]}},
+                "types": {"type": "array", "items": {"type": "string"}, "description": "Relation types to follow"},
+                "limit": {"type": "integer", "default": 100},
+            },
+            "required": ["start"],
+        },
+    },
+    {
         "name": "entities",
         "description": "Entities named in the vault (same name = same entity), with their types and the notes naming them.",
         "inputSchema": {
@@ -488,6 +507,9 @@ def _query_tool(name: str, args: dict, state: _ServerState) -> Any:
         if name == "triples":
             return vault.triples(from_=args.get("from"), type=args.get("type"), to=args.get("to"),
                                  include_superseded=bool(args.get("include_superseded", False)))
+        if name == "neighbours":
+            return vault.neighbours(args["start"], depth=int(args.get("depth", 1)), via=args.get("via"),
+                                    types=args.get("types"), limit=int(args.get("limit", 100)))
         if name == "entities":
             return vault.entities(type=args.get("type"))[: int(args.get("limit", 100))]
         query = args.get("filter")
@@ -568,7 +590,7 @@ def _call_tool(name: str, args: dict, state: _ServerState) -> dict:
             result = index.check(args.get("path"), target=args.get("target"))
         elif name == "sql" and not state.allow_sql:
             raise _ToolError("PERMISSION_DENIED: sql is disabled. Restart with --allow-sql.")
-        elif name in ("query", "triples", "entities", "sql"):
+        elif name in ("query", "triples", "entities", "neighbours", "sql"):
             state.require_index()
             result = _query_tool(name, args, state)
         elif name == "list_notes":

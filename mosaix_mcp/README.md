@@ -54,6 +54,7 @@ python -m mosaix_mcp /path/to/vault --verbose
 | `query` | Query the vault as a database (RFC 0002): JSON `filter` or one-line `q`, returns rows, never bodies. Needs the `mosaix-format` library (found automatically in a clone) |
 | `triples` | Typed relations across the vault as `(from, type, to, note)` |
 | `entities` | Entities named in the vault and the notes naming them |
+| `neighbours` | Notes and entities within 1–3 hops of a note or an entity (relations, mentions, links) |
 | `sql` | Read-only SQL on the index; listed only with `--allow-sql` |
 
 ### `read_note`

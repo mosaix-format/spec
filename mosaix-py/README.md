@@ -51,6 +51,7 @@ v.query({"types": ["decision"], "entities": ["Northline Foods"],
 v.query('type:decision entity:"Northline Foods" status:sourced as_of>=2026-01-01')   # same query
 v.triples(type="supplies", to="Northline Foods")
 v.entities(type="company")
+v.neighbours("Northline Foods", depth=2, via=["relations", "links"])   # what is around it
 v.dossier_query("Cliente — Northline Foods")   # a dossier's criterion.filters, as a query
 
 with Vault("path/to/vault", index=True) as v:  # cache in .mosaix/index.sqlite; refresh reads only changed files
@@ -65,6 +66,7 @@ mosaix query <vault> 'tag:cliente' --count
 mosaix query <vault> 'type:decision valve' --explain       # print the JSON filter
 mosaix triples <vault> --type supplies
 mosaix entities <vault> --type company
+mosaix neighbours <vault> "Forno Vialetto" --via relations --type supplies
 mosaix index <vault> [--rebuild]                          # build/refresh .mosaix/index.sqlite
 mosaix search <vault> "valve price" --in 'type:decision'
 mosaix sql <vault> "SELECT tag, count(*) FROM tags GROUP BY tag"

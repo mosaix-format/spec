@@ -76,7 +76,7 @@ A conformance corpus (`tests/query/`) pairs vaults with queries and expected set
 Two operations on the entity graph, both over non-superseded notes:
 
 - **Triples:** `{"from": X?, "type": T?, "to": Y?}` → matching `(from, type, to, note)` rows. "Who supplies Northline?", "what does Mnemora depend on?".
-- **Neighbourhood:** entity or note, `depth` 1–3, optional relation types → the reachable entities/notes with the path. "Everything within two hops of the 2SN hose."
+- **Neighbourhood:** entity or note, `depth` 1–3, optional relation types → the reachable entities/notes with the path. "Everything within two hops of the 2SN hose." Edges are `relations` (typed), `mentions` (a note names an entity) and `links`, followed both ways; each result carries the direction of every step. A name that is a note (path, file name, id, or a title no other note shares) stands for that note, so an entity named like a note and the note are one node: in the bakery vault the supplier `Mulino Cerrina` and the note `Mulino Cerrina` are the same thing.
 
 ## 5. Index (reference implementation, non-normative)
 
@@ -131,7 +131,7 @@ Today `_audit.py` is vendored in three places and must be re-copied by hand. The
 
 1. **Done (2026-12-06).** Data model + filter engine (scan path) in the library (`mosaix-py/src/mosaix/query/`), corpus (`tests/query/`, 28 cases + 3 rejected), CLI `query` / `triples` / `entities`, MCP `query` / `triples` / `entities`. The MCP server finds the engine in the installed package or, in a clone, in `mosaix-py/src`.
 2. **Done (2026-12-06).** SQLite index with incremental refresh (size+mtime, then sha1; only changed files are parsed), FTS5 with BM25 (title ×4, summary and keywords ×2); `Vault(path, index=True)`, `.sql()`, `.search()`; CLI `index`, `sql`, `search`; MCP `--index` and `--allow-sql` (adds the `sql` tool). The index directory carries its own `.gitignore`. Measured on a synthetic 2,000-note vault: full scan 0.3 s, cold index 0.7 s, warm refresh 0.25 s, search 5 ms. At this size the index buys SQL and ranked search, not load time: building the records dominates, not parsing. Filters are still evaluated on the records, so the corpus passes unchanged against the index (tested).
-3. Graph: `triples`, `neighbours` (library, CLI, MCP).
+3. **Done (2026-12-06).** Graph: `triples` (increment 1) and `neighbours` (library, CLI `mosaix neighbours`, MCP).
 4. Dossier `recompute`; spec 2.1 text (it/en), site.
 5. (Later RFC) embeddings table; query-driven proposals for bulk edits under R8.
 

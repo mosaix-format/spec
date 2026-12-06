@@ -56,3 +56,8 @@ def test_sql_only_with_allow_sql(tmp_path):
     assert out["rows"] == [{"n": 6}]
     with pytest.raises(server._ToolError, match="VALIDATION_ERROR"):
         server._call_tool("sql", {"statement": "DELETE FROM notes"}, state)
+
+
+def test_neighbours_tool():
+    r = _call("neighbours", {"start": "Acme Valves", "via": ["relations"]})
+    assert [x["name"] for x in r["results"]] == ["Northline Foods"]

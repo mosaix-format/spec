@@ -95,3 +95,33 @@ def test_migrator_rewrites_note_to_note_relations(tmp_path):
     assert "  - {from: Consegna diretta, type: dipende da, to: Prezzo valvola 2026}" in text
     assert text.split("\n---", 1)[1] == body_before
     assert [(t["from"], t["type"], t["to"], t["note"]) for t in Vault(dst).triples()] == before
+
+
+def test_neighbours():
+    v = _vault("vault")
+    r = v.neighbours("Acme Valves")
+    assert r["start"] == {"kind": "entity", "name": "Acme Valves"}
+    got = {(x["kind"], x["name"]) for x in r["results"]}
+    # the entity Northline Foods and the note Northline Foods are one node
+    assert got == {("note", "Consegna diretta"), ("note", "Northline Foods")}
+    only_rel = v.neighbours("Acme Valves", via=["relations"])["results"]
+    assert [(x["name"], x["path"][0]["edge"]) for x in only_rel] == [("Northline Foods", "fornisce")]
+    # note-to-note relation, only that type
+    r = v.neighbours("Consegna diretta", types=["dipende da"])
+    assert [(x["note"], x["depth"]) for x in r["results"]] == [("decisioni/Prezzo valvola 2026.md", 1)]
+    # depth 2 over links only
+    r = v.neighbours("Home", depth=2, via=["links"])
+    assert {x["note"] for x in r["results"] if x["depth"] == 1} == {
+        "clienti/Northline Foods.md", "decisioni/Prezzo valvola 2026.md", "decisioni/Consegna diretta.md",
+        "_dossier/cliente/Cliente — Northline Foods.md", "_meta/Conventions.md"}   # links both ways
+    with pytest.raises(QueryError):
+        v.neighbours("Home", depth=4)
+    with pytest.raises(KeyError):
+        v.neighbours("Nobody")
+
+
+def test_neighbours_bakery_relations():
+    v = _vault("../../example-vault-bakery/vault")
+    r = v.neighbours("Forno Vialetto", via=["relations"], types=["supplies"])
+    assert sorted(x["name"] for x in r["results"]) == ["Biolievito Kraus", "Latteria Voss", "Mulino Cerrina"]
+    assert {x["kind"] for x in r["results"]} == {"note"}   # each supplier has its own note

@@ -4,6 +4,7 @@
     mosaix query <vault> [QUERY] [--filter JSON] [--fields a,b] [--order-by [-]col] [--limit N] [--json|--count]
     mosaix triples <vault> [--from X] [--type T] [--to Y] [--json]
     mosaix entities <vault> [--type T] [--json]
+    mosaix neighbours <vault> START [--depth 1-3] [--via relations,mentions,links] [--type T …] [--json]
     mosaix index <vault> [--rebuild]
     mosaix sql <vault> "SELECT …" [--json]
     mosaix search <vault> TEXT [--in QUERY] [--limit N] [--json]
@@ -60,6 +61,14 @@ def main() -> None:
     en.add_argument("--type", default=None)
     en.add_argument("--json", action="store_true")
 
+    nb = sub.add_parser("neighbours", help="Notes and entities reachable from a note or an entity")
+    nb.add_argument("vault", type=Path)
+    nb.add_argument("start", help="a note (path, name or id) or an entity name; a note wins if both exist")
+    nb.add_argument("--depth", type=int, default=1)
+    nb.add_argument("--via", default="", help="comma-separated: relations, mentions, links (default all)")
+    nb.add_argument("--type", action="append", default=None, help="relation type to follow (repeatable)")
+    nb.add_argument("--json", action="store_true")
+
     ix = sub.add_parser("index", help="Build or refresh the query index (.mosaix/index.sqlite)")
     ix.add_argument("vault", type=Path)
     ix.add_argument("--rebuild", action="store_true", help="Drop the cache and read every file again")
@@ -81,7 +90,7 @@ def main() -> None:
     if args.command is None:
         parser.print_help()
         sys.exit(0)
-    if args.command in ("query", "triples", "entities", "index", "sql", "search"):
+    if args.command in ("query", "triples", "entities", "neighbours", "index", "sql", "search"):
         sys.exit(_query_commands(args))
 
     # command == "check"
@@ -165,6 +174,18 @@ def _query_commands(args) -> int:
                 print(_table(rows))
             return 0
         vault = Vault(args.vault)
+        if args.command == "neighbours":
+            via = [x.strip() for x in args.via.split(",") if x.strip()] or None
+            res = vault.neighbours(args.start, depth=args.depth, via=via, types=args.type)
+            if args.json:
+                print(_json.dumps(res, ensure_ascii=False, indent=2))
+            else:
+                print(f"from {res['start']['kind']} {res['start']['name']!r}: {res['total']} reachable")
+                rows = [{"depth": r["depth"], "kind": r["kind"], "name": r["name"],
+                         "via": " → ".join(f"{st['edge']}{'' if st['dir'] == 'out' else ' (in)'}" for st in r["path"])}
+                        for r in res["results"]]
+                print(_table(rows))
+            return 0
         if args.command == "triples":
             rows = vault.triples(from_=args.from_, type=args.type, to=args.to)
             rows = [{k: r[k] for k in ("from", "type", "to", "note")} for r in rows] if not args.json else rows
