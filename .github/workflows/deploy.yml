@@ -3,11 +3,23 @@ name: Deploy to mosaixformat.org
 on:
   push:
     branches: [main]
+  workflow_dispatch:
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
       - name: Trigger Coolify deploy
+        env:
+          WEBHOOK: ${{ secrets.COOLIFY_DEPLOY_WEBHOOK }}
+          TOKEN: ${{ secrets.COOLIFY_TOKEN }}
         run: |
-          curl -fsSL "${{ secrets.COOLIFY_DEPLOY_WEBHOOK }}"
+          if [ -z "$WEBHOOK" ]; then
+            echo "::error::Secret COOLIFY_DEPLOY_WEBHOOK is not set (Coolify > resource > Webhooks > Deploy Webhook)."
+            exit 1
+          fi
+          if [ -n "$TOKEN" ]; then
+            curl -fsS -H "Authorization: Bearer $TOKEN" "$WEBHOOK"
+          else
+            curl -fsS "$WEBHOOK"
+          fi
