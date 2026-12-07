@@ -35,6 +35,8 @@ The PDF -> Markdown conversion is shared by all arms and is not measured.
 | `rag` | chunks of the raw documents (ERP record = 1 chunk; catalogue split at 1,500 chars, 200 overlap) + embeddings | top-8 chunks with the question, one call |
 | `rag-agent` | same store | the model calls `search_documents` as often as it wants (max 8 turns) |
 | `mosaix` | the Mosaix vault | the model calls the MCP server tools `search`, `query`, `read_note`, `neighbours` (read-only, max 8 turns) |
+| `mosaix-direct` (added after the first runs, see RESULTS.md) | the Mosaix vault | note titles found in the question are read in code; one call, no agent loop |
+| `files-agent` (added after the first runs, see RESULTS.md) | the raw documents, no index | the model calls generic `list_files`, `grep`, `read_file` (max 8 turns): the standard agentic flow without a knowledge layer |
 
 The system prompt tells every arm that the two sources can disagree and that disagreements must
 be reported with their source. The RAG arms are told the same thing as the Mosaix arm.
@@ -155,8 +157,12 @@ the multi-source schema (`values_by_source`) and the concurrency check (`if_vers
 - GPT-5 nano dropped after the smoke test: a reasoning model that spends the 1,200 output tokens
   before answering, so it measured the harness limit, not the model. Replaced by GPT-6 Luna.
 
-## Phase 2 (needs budget approval)
+## Phase 2
 
-- `rag`, `rag-agent`, `mosaix` with a real model and real embeddings, N = 3.
+- Done 2026-12-07: `rag`, `rag-agent`, `mosaix` with Haiku 5.5 and GPT-6 Luna, and
+  `mosaix-direct`, `files-agent` with GPT-6 Luna, with `text-embedding-3-large` embeddings, N = 3.
+  Results: [RESULTS.md](RESULTS.md).
+
+Still open:
 - The write task with LLM agents on the same events.
 - The 221-contradiction reference from `attributi.json`, once copied from the owner's PC.

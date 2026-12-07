@@ -2,7 +2,7 @@
 
 Does a Mosaix vault, as the layer before retrieval, give agents fewer hidden contradictions,
 less write damage, more traceable answers and a lower cost per question than a standard RAG
-store built from the same documents? Protocol, data and dry-run results: [PROTOCOL.md](PROTOCOL.md).
+store built from the same documents? Protocol: [PROTOCOL.md](PROTOCOL.md). Results of the counted runs: [RESULTS.md](RESULTS.md).
 
 ```bash
 # 1. corpus (private input, anonymised output; the salt stays private)
