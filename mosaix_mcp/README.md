@@ -101,7 +101,11 @@ when you need one.
 }
 ```
 
-Validates §10 rules before writing. Returns `{path, created, superseded, overwritten}`.  
+Validates §10 rules **and the vault** before writing, and writes nothing if a check fails
+(`VALIDATION_ERROR:`): the `id` must not be on another live note (E020), and every `links`
+entry, body wikilink and `fragments` entry must resolve (E006, E008, E009, E011).
+`allow_unresolved_links: true` lets a draft link to notes not written yet; a duplicate `id` is
+refused anyway. Returns `{path, created, superseded, overwritten, version}`.  
 If the target already exists, the old file is renamed `<stem>_superseded.md` with
 `status: superseded` and `superseded_by: <id of the new version>` added to its frontmatter —
 unless `supersede` is `false`, in which case the file is overwritten **in place**, with no
@@ -117,6 +121,23 @@ the arc unambiguous and rename-proof.
 {"path": "notes/my-topic.md", "frontmatter": {…}, "body": "…", "supersede": false}
 ```
 
+#### Safe writes
+
+- **Atomic.** Every file is written to a temporary file in the same folder and renamed over the
+  target: a reader, or a crash, sees the old note or the new one, never half of it.
+- **All or nothing.** A change that touches several files (`write_note` with R7, `move_note`)
+  saves the original bytes in `.mosaix/journal.json` first. If a step fails, every file is put
+  back; if the process dies, the next server that opens the vault (or the next write) puts them
+  back.
+- **Concurrent writers.** `read_note` returns `version` (a hash of the file). Pass it back as
+  `if_version` to `write_note`, `move_note`, `delete_note` or `update_dossier`: if the file
+  changed since, the server refuses with `CONFLICT:` and writes nothing; read again, merge,
+  retry. Without `if_version` the write is unconditional. Every write also holds an
+  inter-process lock (`.mosaix/write.lock`), so two server processes on one vault never
+  interleave their changes; a writer that waits more than 10 s (`MOSAIX_LOCK_TIMEOUT`) gets
+  `CONFLICT:`.
+- Paths are kept inside the vault; `.mosaix/` is the server's own folder, never a note.
+
 ### `move_note`
 
 ```json
@@ -124,8 +145,11 @@ the arc unambiguous and rename-proof.
 ```
 
 Moves or renames a note and rewrites every incoming reference: wikilinks in bodies
-(`[[stem]]`, with alias, anchor or folder prefix) and entries in `links:`. The destination
-must not already exist. Returns `{from, to, updated_refs}`. It does **not** version the note:
+(`[[stem]]`, with alias, anchor or folder prefix), entries in `links:` and `fragments:`, a
+dossier's `members`, `added` and `excluded`, note-to-note relations `{target, type}`, and
+`superseded_by` arcs written by stem or path. The destination must not already exist, and its
+name must not already belong to another note. All the files change together or none does (see
+*Safe writes*). Returns `{from, to, updated_refs, version}`. It does **not** version the note:
 use `write_note` for that.
 
 ```json
