@@ -114,8 +114,9 @@ class RagIndex:
             model = embedding.split(":", 1)[1]
             h = hashlib.sha256(("\n\x00".join(texts) + model).encode()).hexdigest()[:16]
             cache = cache or corpus / "_cache"
-            f = cache / f"emb_{model}_{h}.npy"
-            meta = cache / f"emb_{model}_{h}.json"
+            safe = re.sub(r"[^A-Za-z0-9._-]+", "_", model)   # OpenRouter ids contain "/"
+            f = cache / f"emb_{safe}_{h}.npy"
+            meta = cache / f"emb_{safe}_{h}.json"
             if f.exists():
                 self.matrix = np.load(f)
                 self.import_usage = Usage(**json.loads(meta.read_text()))

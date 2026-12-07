@@ -81,6 +81,12 @@ class OpenAIChat:
                     time.sleep(2 ** attempt * 2)
                     continue
                 raise SystemExit(f"LLM error {e.code}: {e.read()[:500]!r}")
+            except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
+                # network errors (DNS, reset): retried like 5xx; they do not change the score
+                if attempt < self.retries:
+                    time.sleep(2 ** attempt * 2)
+                    continue
+                raise SystemExit(f"LLM network error: {e}")
         u = resp.get("usage") or {}
         usage = Usage(u.get("prompt_tokens", 0), u.get("completion_tokens", 0), 1, time.time() - t0)
         return resp["choices"][0]["message"], usage

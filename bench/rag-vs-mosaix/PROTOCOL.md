@@ -39,6 +39,57 @@ The PDF -> Markdown conversion is shared by all arms and is not measured.
 The system prompt tells every arm that the two sources can disagree and that disagreements must
 be reported with their source. The RAG arms are told the same thing as the Mosaix arm.
 
+## How the RAG arms are built
+
+The RAG arms are meant to be the standard pipeline a team would build from the same documents in
+a day, with the defaults of the common frameworks: no tuning against the gold set, nothing that
+needs knowing the answer in advance. Code: `rag.py` (store), `agents.py` (prompts and loop).
+
+**Documents.** Exactly what the two sources give, after the shared PDF -> Markdown conversion:
+- ERP API: one JSON file per record (3,046: items, families, norms, chapters, applications), with
+  the record's fields, its attributes table, its ERP codes and the names it links to. No Mosaix
+  metadata (no summary, keywords, `values_by_source`, status): only what the API returns.
+- Catalogue: one Markdown document (226 sections in page order, tables as Markdown tables), with
+  the wikilinks the Mosaix import added removed.
+
+**Chunking.**
+- ERP records: one chunk per record (the JSON text, as a JSON loader gives it): 3,046 chunks,
+  535 characters on average (max 5,837). A record is small and self-contained; splitting it
+  would separate an attribute from the item it belongs to.
+- Catalogue: recursive character splitter (the LangChain default strategy): 1,500 characters
+  with 200 of overlap, cutting on blank lines first, then on lines, then on spaces: 204 chunks,
+  1,289 characters on average (~320 tokens). Tables stay whole when they fit in a chunk; a long
+  table is cut between rows.
+- Every chunk keeps its id (`erp_api/item/00042.json`, `catalogue-2022.md#0117`) and its source
+  (`ERP API` or `catalogue 2022`), shown to the model with the text so it can cite them.
+
+**Embeddings and retrieval.**
+- Counted runs: `openai/text-embedding-3-large` through OpenRouter (3,072 dimensions), vectors
+  normalised, cosine similarity, exact search over all 3,250 chunks (no approximate index: at
+  this size it changes nothing). The corpus is embedded once per corpus hash and cached; the
+  cost of that pass is the RAG import cost.
+- Dry runs: sparse tf-idf with the same interface (free, lexical baseline).
+- Top-k = 8. No reranker, no hybrid BM25 + dense fusion, no metadata filters, no query
+  expansion beyond what the agent itself writes. These are the usual next improvements; they
+  are left out so the baseline is the common one, and any of them can be added as a new arm.
+
+**Generation.**
+- Same model, temperature 0, max 1,200 output tokens, same system prompt as the Mosaix arm
+  (two sources, they can disagree, report every value with its source, end with the JSON block).
+- `rag`: the question is embedded, the top-8 chunks go in one user message ("Context: ...
+  Question: ..."), one call.
+- `rag-agent`: the model gets one tool, `search_documents(query, k=8)`, and calls it as often as
+  it wants, up to 8 turns; each result (chunks with id and source) goes back as a tool message,
+  cut at 20,000 characters. After 8 turns it is asked to answer with what it has.
+- Mosaix arm for comparison: the same loop and limits, with the MCP server's read-only tools
+  instead of `search_documents`; the vault it reads was built from the same two sources by the
+  Mosaix import (reconciliation by ERP code or family + size, `values_by_source`, `to-confirm`).
+
+**What the RAG arms do not have, on purpose.** No step that matches an ERP item to its catalogue
+row: the catalogue prints families and sizes, not item names, so a chunk-level retriever has
+to find the right row by similarity. That step is what Mosaix does at import time; measuring
+what happens without it is the point of the comparison.
+
 ## Tasks and metrics
 
 1. **Questions** (`make_questions.py`, frozen once, seed 20261207): 60 items whose sources
@@ -93,6 +144,16 @@ embedding model, and the write agents are deterministic. In the docstore, 40 of 
 are by construction (one value per attribute, the second source overwrites the first); the rest,
 and all of `mosaix-naive`'s, are concurrent overwrites. The two effects are separate on purpose:
 the multi-source schema (`values_by_source`) and the concurrency check (`if_version`) each count.
+
+## Changes during the counted runs (declared, rule 5)
+
+- 2026-12-07: the embedding cache failed to save when the model id contains "/" (OpenRouter ids):
+  file name sanitised. Two embedding passes were paid and lost before the fix; no effect on scores.
+- 2026-12-07: the model client retried HTTP errors but not network errors (a DNS failure stopped
+  a run at question 18): network errors are now retried. The two interrupted runs are kept as
+  `*-aborted` and are not counted; their runs were redone from the start.
+- GPT-5 nano dropped after the smoke test: a reasoning model that spends the 1,200 output tokens
+  before answering, so it measured the harness limit, not the model. Replaced by GPT-6 Luna.
 
 ## Phase 2 (needs budget approval)
 
