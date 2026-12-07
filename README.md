@@ -54,7 +54,34 @@ Most knowledge bases are either a pile of Markdown that only people can read, or
 | Validated in CI | ❌ | ❌ | ✅ checker + GitHub Action |
 | Infrastructure | none | a server or a vendor | **none**: files + an optional SQLite cache |
 
-Agents need knowledge they can read in small, trustworthy pieces. People need documents. Mosaix keeps both on the same files: an agent reads ~5× less text per question than with whole documents ([measurements](https://mosaixformat.org/why-one-note-at-a-time.html)), and a person still opens a normal Markdown file.
+Agents need knowledge they can read in small, trustworthy pieces. People need documents. Mosaix keeps both on the same files: an agent fetches one atomic note and its direct links instead of a whole document, and a person still opens a normal Markdown file.
+
+**What has been measured so far, and what has not.** All numbers are ours and not yet replicated by a third party.
+
+- On a vault: the [MCP benchmark](https://mosaixformat.org/mcp-benchmark-v120.html) compares an MCP server over atomic Mosaix notes with one monolithic file of the same content (industrial catalogue, 35 to 558 notes, 7 models, N=1 per arm, so directional only). The atomic arm was cheaper for most models, with two documented exceptions.
+- The ~5.7× token reduction quoted elsewhere comes from a [code-generation study](https://mosaixformat.org/why-one-note-at-a-time.html) (one task per note vs the whole specification in one prompt). It is evidence for bounded context, not a measurement of knowledge retrieval.
+- A comparison with a standard RAG pipeline on the same questions is not done yet.
+
+## How Mosaix compares
+
+Two nearby projects also keep knowledge for agents in Markdown files. They make different choices, and each is a reasonable answer to a different question.
+
+- **[Open Knowledge Format](https://github.com/open-knowledge-format/open-knowledge-format) (OKF, v0.3)**, started at Google Cloud and now in its own organisation, is a format for sharing knowledge bundles. It is lenient by design: `type` is the only required field, a concept is identified by its path in the bundle, links are plain untyped Markdown links, and a bundle never fails because a link is broken. It adds trust and lifecycle metadata (verification tiers, `superseded_by`).
+- **[Basic Memory](https://github.com/basicmachines-co/basic-memory)** is a local-first application and MCP server (AGPL-3.0). Notes are Markdown with observations (`- [category] …`) and relations (`- relation_type [[Target]]`), identified by a permalink and indexed in a local SQLite database. A relation to a note that does not exist yet is kept as unresolved.
+- **Mosaix** treats the folder as a **database made of files**: the atomic note is the record, a ULID `id` is the key, relations must resolve, and a checker enforces this before anything reaches an agent.
+
+| | OKF v0.3 | Basic Memory | **Mosaix 2.1** |
+|---|---|---|---|
+| What it is | an exchange format | an app + MCP server | a format + checker + library + MCP server |
+| Unit | a concept file | an entity file with observations | an atomic note that answers one question (R1) |
+| Identity | path in the bundle | permalink | ULID `id`, unique, kept across renames |
+| Links and relations | untyped Markdown links; broken links accepted | free-text relation types over wikilinks; unresolved allowed | wikilinks + typed relations `{from, type, to}`; a broken link or duplicate `id` is a checker error |
+| Validation | consumers tolerate malformed input; validators warn | schema infer / validate tools | normative checker with exit code, GitHub Action |
+| Query | not part of the format | search and graph context over its index | normative filter model (§4.1), triples, neighbours, SQL on an optional cache |
+| Contradictions | no dedicated mechanism | no dedicated mechanism documented | recorded in the open-questions ledger, never silently resolved (R6) |
+| Composed documents | no | no | `document` notes and rule-based dossiers (§6.1) |
+
+Mosaix is not a layer on top of OKF: the identity model (path vs `id`), the link syntax and the tolerance of broken links are deliberately different. A one-way `mosaix export --okf`, to publish a vault as an OKF bundle, is a possible future addition. Facts about OKF and Basic Memory are taken from their own documentation as of December 2026; corrections are welcome.
 
 ## Quickstart
 
