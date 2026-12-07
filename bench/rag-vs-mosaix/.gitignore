@@ -1,0 +1,5 @@
+# the corpus is built from private data: never committed
+corpus/
+runs/
+_cache/
+__pycache__/
