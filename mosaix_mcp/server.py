@@ -87,7 +87,8 @@ TOOLS = [
         "name": "write_note",
         "description": (
             "Write a validated Mosaix note. Requires server started with --writable. "
-            "Validates §10 rules before writing. If the file already exists, applies R7 "
+            "Validates §10 rules and the vault (unique id, links that resolve) before writing; "
+            "nothing is written if a check fails. Writes are atomic. If the file already exists, applies R7 "
             "(rename the old file with _superseded suffix and mark it superseded) unless "
             "supersede is false, in which case the file is overwritten in place."
         ),
@@ -101,6 +102,13 @@ TOOLS = [
                               "description": "Keep the previous version as *_superseded (R7). "
                                              "false overwrites in place, for corrections that "
                                              "do not deserve a version."},
+                "if_version": {"type": "string",
+                               "description": "The `version` returned by read_note. If the file changed since, "
+                                              "the server refuses with CONFLICT and writes nothing."},
+                "allow_unresolved_links": {"type": "boolean", "default": False,
+                                           "description": "Accept links and wikilinks to notes that do not "
+                                                          "exist yet (a draft written in several steps). "
+                                                          "A duplicate id is refused anyway."},
             },
             "required": ["path", "frontmatter", "body"],
         },
@@ -110,6 +118,7 @@ TOOLS = [
         "description": (
             "Move or rename a note. The server rewrites every incoming wikilink and `links` "
             "entry that pointed to the old name. The destination must not already exist. "
+            "All or nothing: if a step fails, every file is put back. "
             "Does not version the note (use write_note for that)."
         ),
         "inputSchema": {
@@ -117,6 +126,9 @@ TOOLS = [
             "properties": {
                 "from": {"type": "string", "description": "Current vault-relative path or stem"},
                 "to": {"type": "string", "description": "Target vault-relative path; must not exist"},
+                "if_version": {"type": "string",
+                               "description": "The `version` returned by read_note. If the file changed since, "
+                                              "the server refuses with CONFLICT and writes nothing."},
             },
             "required": ["from", "to"],
         },
@@ -134,6 +146,9 @@ TOOLS = [
                 "path": {"type": "string", "description": "Vault-relative path or stem"},
                 "force": {"type": "boolean", "default": False,
                           "description": "Delete even if incoming links exist."},
+                "if_version": {"type": "string",
+                               "description": "The `version` returned by read_note. If the file changed since, "
+                                              "the server refuses with CONFLICT and writes nothing."},
             },
             "required": ["path"],
         },
@@ -223,6 +238,9 @@ TOOLS = [
                 "recompute": {"type": "boolean", "default": False,
                               "description": "Set members to the notes matching criterion.filters now (RFC 0002). "
                                              "Never touches added or excluded."},
+                "if_version": {"type": "string",
+                               "description": "The `version` returned by read_note. If the dossier changed since, "
+                                              "the server refuses with CONFLICT and writes nothing."},
                 "criterion": {"type": "string", "description": "Optional: new criterion description"},
                 "basis": {"type": "string", "enum": ["document", "model", "owner"]},
                 "supersede": {"type": "boolean", "description": "Keep the previous version (default true)"},
@@ -555,17 +573,20 @@ def _call_tool(name: str, args: dict, state: _ServerState) -> dict:
                 raise _ToolError("Server is read-only. Restart with --writable to enable writes.")
             index = state.require_index()
             result = index.write_note(args["path"], args["frontmatter"], args["body"],
-                                      supersede=args.get("supersede", True))
+                                      supersede=args.get("supersede", True),
+                                      if_version=args.get("if_version"),
+                                      allow_unresolved_links=bool(args.get("allow_unresolved_links", False)))
         elif name == "move_note":
             if not state.writable:
                 raise _ToolError("Server is read-only. Restart with --writable to enable writes.")
             index = state.require_index()
-            result = index.move_note(args["from"], args["to"])
+            result = index.move_note(args["from"], args["to"], if_version=args.get("if_version"))
         elif name == "delete_note":
             if not state.writable:
                 raise _ToolError("Server is read-only. Restart with --writable to enable writes.")
             index = state.require_index()
-            result = index.delete_note(args["path"], force=bool(args.get("force", False)))
+            result = index.delete_note(args["path"], force=bool(args.get("force", False)),
+                                       if_version=args.get("if_version"))
         elif name == "search":
             index = state.require_index()
             result = index.search(args["query"], field=args.get("field"),
@@ -582,12 +603,15 @@ def _call_tool(name: str, args: dict, state: _ServerState) -> dict:
             index = state.require_index()
             result = index.read_dossier(args["path"])
         elif name == "update_dossier":
+            if not state.writable:
+                raise _ToolError("Server is read-only. Restart with --writable to enable writes.")
             index = state.require_index()
             result = index.update_dossier(
                 args["path"], add=args.get("add"), exclude=args.get("exclude"), members=args.get("members"),
                 unexclude=args.get("unexclude"), remove_added=args.get("remove_added"),
                 criterion=args.get("criterion"), basis=args.get("basis"),
-                supersede=bool(args.get("supersede", True)), recompute=bool(args.get("recompute", False)))
+                supersede=bool(args.get("supersede", True)), recompute=bool(args.get("recompute", False)),
+                if_version=args.get("if_version"))
         elif name == "check":
             index = state.require_index()
             result = index.check(args.get("path"), target=args.get("target"))

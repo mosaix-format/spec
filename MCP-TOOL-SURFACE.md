@@ -167,7 +167,11 @@ Note: unlike `read_note`, `list_notes` **includes** `id`, `rev`, `status`, and `
 
 Create or update a note. The server validates the note against §10 conformance checks **before** persisting. If validation fails, the server returns a `VALIDATION_ERROR` with the list of errors and does not write the file.
 
-On update, if the caller supplies a `rev` in the frontmatter, the server checks it against the current file's `rev`. A mismatch returns a `CONFLICT` error — the note has been modified since the caller last read it. If no `rev` is supplied, the server overwrites unconditionally.
+The checks include the ones that depend on the rest of the vault: the `id` must not already be on another live note (E020), and every `links` entry, body wikilink and document fragment must resolve (E006, E008, E009, E011). The reference server accepts `allow_unresolved_links: true` for a draft written in several steps; a duplicate `id` is refused anyway.
+
+On update, if the caller supplies `if_version` — the `version` returned by `read_note`, a hash of the file — the server checks it against the file on disk. A mismatch returns a `CONFLICT` error — the note has been modified since the caller last read it — and nothing is written. If no `if_version` is supplied, the server overwrites unconditionally. (`rev` is not used for this: it is the hash of the body the metadata was computed from, §3.1, and a caller legitimately sends a new one.) `move_note`, `delete_note` and `update_dossier` take the same `if_version`.
+
+A write is atomic (temporary file and rename), and a write that touches several files — the R7 copy and the new version, or a move and the notes whose links it rewrites — is all or nothing: the reference server journals the original files in `.mosaix/journal.json` and restores them if a step fails or the process dies. Writers on the same vault are serialised by a lock (`.mosaix/write.lock`).
 
 **Input:**
 
@@ -318,7 +322,7 @@ The stratification rule is the single most important design decision in the tool
 | Key | In `read_note` | In `list_notes` | In `write_note` (input) | In file on disk |
 |-----|:-:|:-:|:-:|:-:|
 | `id` | stripped | included | optional | present |
-| `rev` | stripped | included | optional (conflict check) | present (computed) |
+| `rev` | stripped | included | optional | present (computed) |
 | `status` | stripped | included | optional | present |
 | `updated` | stripped | included | auto-set | present (auto-set) |
 | `mosaix` | stripped | — | auto-set | present (auto-set) |

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **MCP server, safe writes** (no format change): `write_note` validates against the vault before writing and refuses a duplicate `id` (E020) or a link, wikilink or fragment to a note that does not exist (E006, E008, E009, E011), with `allow_unresolved_links` for drafts; every write is atomic (temporary file and rename); `read_note` returns a `version` and the write tools take `if_version`, refusing with `CONFLICT` a note changed since it was read; a vault lock (`.mosaix/write.lock`) serialises writers; `move_note` and R7 writes are all or nothing, journalled in `.mosaix/journal.json` and restored after a failure or a crash. `move_note` now also rewrites `fragments`, dossier lists and `{target}` relations, and refuses a name another note already has. `update_dossier` was callable on a read-only server; paths outside the vault are refused.
 - **Citation metadata for a DOI:** `zenodo.json` renamed `.zenodo.json` (the name Zenodo's GitHub integration reads) and brought to 2.1.0; `CITATION.cff` at 2.1.0; README Citing points to the DOI instructions. `ZENODO-UPLOAD-INSTRUCTIONS.md` rewritten for the GitHub integration: once the repository is enabled on Zenodo, every release gets a DOI. Concept DOI (all versions): [10.5281/zenodo.24900348](https://doi.org/10.5281/zenodo.24900348); v2.1.1 is 10.5281/zenodo.24900349, spec-v2.1.0 is 10.5281/zenodo.24900397.
 
 ## mosaix-format 2.1.1 — 2026-12-06 (packaging, license and docs, no format change)
