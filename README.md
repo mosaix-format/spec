@@ -14,6 +14,7 @@
   <a href="https://pypi.org/project/mosaix-format/"><img src="https://img.shields.io/pypi/pyversions/mosaix-format" alt="Python versions"></a>
   <a href="Mosaix-Format-v2.1.en.md"><img src="https://img.shields.io/badge/spec-v2.1-1f1f1f" alt="Spec v2.1"></a>
   <a href="https://github.com/mosaix-format/spec/actions/workflows/self-check.yml"><img src="https://github.com/mosaix-format/spec/actions/workflows/self-check.yml/badge.svg" alt="Self-check"></a>
+  <a href="https://glama.ai/mcp/servers/mosaix-format/spec"><img src="https://glama.ai/mcp/servers/mosaix-format/spec/badges/score.svg" alt="Mosaix MCP server on Glama" height="20"></a>
   <a href="https://doi.org/10.5281/zenodo.24900348"><img src="https://zenodo.org/badge/DOI/10.5281/zenodo.24900348.svg" alt="DOI"></a>
   <a href="LICENSE.md"><img src="https://img.shields.io/badge/spec-CC_BY--SA_4.0-lightgrey" alt="Spec license: CC BY-SA 4.0"></a>
   <a href="LICENSE.md"><img src="https://img.shields.io/badge/tools-MIT-lightgrey" alt="Tools license: MIT"></a>
@@ -246,7 +247,7 @@ Register it in Claude Desktop, Claude Code, Cursor, VS Code or any MCP client:
 }
 ```
 
-Every release publishes it to the [MCP Registry](https://registry.modelcontextprotocol.io) as `io.github.mosaix-format/mosaix` ([`server.json`](server.json)), where MCP clients and directories find it. From a clone of this repository, `python -m mosaix_mcp /path/to/vault` runs the same code.
+It is also listed on [Glama](https://glama.ai/mcp/servers/mosaix-format/spec), where you can browse its tools and try it in the browser before installing. Every release publishes it to the [MCP Registry](https://registry.modelcontextprotocol.io) as `io.github.mosaix-format/mosaix` ([`server.json`](server.json)), where MCP clients and directories find it. From a clone of this repository, `python -m mosaix_mcp /path/to/vault` runs the same code.
 
 A minimal MCP server (JSON-RPC 2.0 over stdio, stdlib-only Python). Six core tools are the portable contract: `read_note`, `search`, `list_notes`, `write_note`, `move_note`, `delete_note` ([`MCP-TOOL-SURFACE.md`](MCP-TOOL-SURFACE.md)). Extensions add `query`, `triples`, `entities`, `neighbours` (rows, never bodies), `compose`, `check`, `history`, dossiers (`list_dossiers`, `read_dossier`, `update_dossier`), `switch_vault`, `reindex`, and a read-only `sql` with `--allow-sql`. Writes are validated against §10 before they are saved, and a replaced note is kept as a superseded version. No vector DB, no network: the "SQLite" of Mosaix, not the "PostgreSQL". Details: [`mosaix_mcp/README.md`](mosaix_mcp/README.md).
 
