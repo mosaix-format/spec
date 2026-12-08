@@ -692,7 +692,7 @@ jobs:
 
   <h4 id="mcp-server">Reference MCP server</h4>
   <p><code>mosaix_mcp/</code> is a minimal MCP server — JSON-RPC 2.0 over stdio — that exposes six core tools: <code>read_note</code>, <code>write_note</code>, <code>search</code>, <code>compose</code>, <code>check</code>, <code>list_notes</code>, plus dossier tools and, since 2.1, the query tools <code>query</code>, <code>triples</code>, <code>neighbours</code>, <code>entities</code> (<a href="#s41">§4.1</a>; rows, never bodies). Writes validate against §10 before persisting. No vector DB, no network: the reference implementation that any agent can talk to.</p>
-  <pre>python -m mosaix_mcp /path/to/vault
+  <pre>uvx mosaix-format mcp /path/to/vault               <span class="k"># from PyPI, nothing to install; or mosaix-mcp after pip install</span>
 python -m mosaix_mcp /path/to/vault --index        <span class="k"># keep the query cache in .mosaix/index.sqlite</span></pre>
 
   <h4 id="query-library">Query library</h4>

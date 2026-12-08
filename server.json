@@ -1,0 +1,43 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.mosaix-format/mosaix",
+  "title": "Mosaix",
+  "description": "Query a folder of Markdown notes like a database: atomic notes, typed relations, checker.",
+  "websiteUrl": "https://mosaixformat.org",
+  "repository": {
+    "url": "https://github.com/mosaix-format/spec",
+    "source": "github"
+  },
+  "version": "2.1.2",
+  "packages": [
+    {
+      "registryType": "pypi",
+      "registryBaseUrl": "https://pypi.org",
+      "identifier": "mosaix-format",
+      "version": "2.1.2",
+      "runtimeHint": "uvx",
+      "transport": {
+        "type": "stdio"
+      },
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "mcp",
+          "description": "Start the MCP server (the package's CLI also checks and queries vaults)."
+        },
+        {
+          "type": "positional",
+          "valueHint": "vault_path",
+          "description": "Folder of the Mosaix vault to serve. Optional: the switch_vault tool loads one at runtime.",
+          "isRequired": false,
+          "format": "filepath"
+        },
+        {
+          "type": "positional",
+          "value": "--index",
+          "description": "Keep the query cache in <vault>/.mosaix/index.sqlite (full-text search)."
+        }
+      ]
+    }
+  ]
+}

@@ -1,12 +1,13 @@
 # mosaix-format
 
-**Query a folder of Markdown notes like a database.** The Python library, checker and CLI for the [Mosaix Format](https://mosaixformat.org): an open format for knowledge vaults made of atomic, self-describing Markdown notes that machines retrieve one at a time and people read as documents.
+**Query a folder of Markdown notes like a database.** The Python library, checker, CLI and MCP server for the [Mosaix Format](https://mosaixformat.org): an open format for knowledge vaults made of atomic, self-describing Markdown notes that machines retrieve one at a time and people read as documents.
 
 [![PyPI](https://img.shields.io/pypi/v/mosaix-format)](https://pypi.org/project/mosaix-format/) [![Python](https://img.shields.io/pypi/pyversions/mosaix-format)](https://pypi.org/project/mosaix-format/) [![Spec v2.1](https://img.shields.io/badge/spec-v2.1-1f1f1f)](https://github.com/mosaix-format/spec/blob/main/Mosaix-Format-v2.1.en.md) [![License: MIT](https://img.shields.io/badge/license-MIT-lightgrey)](https://github.com/mosaix-format/spec)
 
 - **Standard library only**, no dependencies, Python 3.10+.
 - **Check** a vault with the reference checker: same verdict as `audit_reference.py`.
 - **Query** it: filters on types, tags, entities, typed relations and any frontmatter key; triples; a graph of neighbours; an optional SQLite + FTS5 index that is only a cache.
+- **Serve** it to an agent: the reference MCP server is included (`mosaix-mcp`, or `uvx mosaix-format mcp` with nothing installed).
 - The files stay the source of truth: nothing is written unless you ask for the index.
 
 Website: [mosaixformat.org](https://mosaixformat.org) · Specification: [v2.1](https://github.com/mosaix-format/spec/blob/main/Mosaix-Format-v2.1.en.md) · Source and issues: [github.com/mosaix-format/spec](https://github.com/mosaix-format/spec) · Example vault: [mosaix-bakery-vault.zip](https://mosaixformat.org/mosaix-bakery-vault.zip)
@@ -89,6 +90,32 @@ One-line syntax: `type:` `tag:` `folder:` `entity:` `etype:` `doc:` `links:` `fr
 `rel:TYPE`, `rel:TYPE>TO`, `rel:FROM>TYPE>TO` · `has:KEY` · `stale:true` · `superseded:include` ·
 `KEY:VALUE`, `-KEY:VALUE`, `KEY!=VALUE`, `KEY>=VALUE` (`>` `<` `<=`), `KEY~TEXT` · other words = text.
 The filter semantics are §4.1 of the [specification](https://github.com/mosaix-format/spec/blob/main/Mosaix-Format-v2.1.en.md) and [RFC 0002](https://github.com/mosaix-format/spec/blob/main/rfcs/0002-queryable-vault.md); the [query corpus](https://github.com/mosaix-format/spec/tree/main/tests/query) says what each query must return.
+
+## MCP server
+
+The reference MCP server (JSON-RPC over stdio, standard library only) is in the package. Read-only unless you pass `--writable`.
+
+```bash
+uvx mosaix-format mcp /path/to/vault --index      # nothing to install
+mosaix-mcp /path/to/vault --index                 # after pip install mosaix-format
+```
+
+Claude Desktop, Claude Code, Cursor, VS Code or any MCP client:
+
+```json
+{
+  "mcpServers": {
+    "mosaix": {
+      "command": "uvx",
+      "args": ["mosaix-format", "mcp", "/path/to/vault", "--index"]
+    }
+  }
+}
+```
+
+Tools: `read_note`, `search`, `list_notes`, `query`, `triples`, `entities`, `neighbours`, `compose`, `check`, dossiers, and with `--writable` `write_note`, `move_note`, `delete_note` (validated, atomic, with `if_version`). Full list: [mosaix_mcp/README.md](https://github.com/mosaix-format/spec/blob/main/mosaix_mcp/README.md).
+
+<!-- mcp-name: io.github.mosaix-format/mosaix -->
 
 ## Modules
 

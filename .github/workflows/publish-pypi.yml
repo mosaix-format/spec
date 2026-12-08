@@ -1,7 +1,7 @@
-name: Publish mosaix-format to PyPI
+name: Publish mosaix-format to PyPI and the MCP Registry
 
-# Runs when a GitHub release is published. Uses PyPI Trusted Publishing:
-# no token is stored in the repository.
+# Runs when a GitHub release is published. Uses PyPI Trusted Publishing and
+# GitHub OIDC for the MCP Registry: no token is stored in the repository.
 on:
   release:
     types: [published]
@@ -19,14 +19,58 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Build
-        working-directory: mosaix-py
+      - name: Build (copies mosaix_mcp/ into the package)
         run: |
           python -m pip install --upgrade build twine
-          python -m build
-          python -m twine check dist/*
+          python mosaix-py/build_dist.py
+          python -m twine check mosaix-py/dist/*
+      - name: Smoke test the wheel (CLI and MCP handshake)
+        run: python mosaix-py/smoke_test_wheel.py mosaix-py/dist
       - name: Publish
         uses: pypa/gh-action-pypi-publish@release/v1
         with:
           packages-dir: mosaix-py/dist/
           skip-existing: true
+
+  mcp-registry:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write   # GitHub OIDC: proves the io.github.mosaix-format/* namespace
+      contents: read
+    env:
+      MCP_PUBLISHER_VERSION: v1.8.1
+    steps:
+      - uses: actions/checkout@v4
+      - name: server.json matches the package version
+        run: |
+          pkg=$(python3 -c "import tomllib;print(tomllib.load(open('mosaix-py/pyproject.toml','rb'))['project']['version'])")
+          srv=$(jq -r '.packages[0].version' server.json)
+          [ "$pkg" = "$srv" ] || { echo "::error::server.json is at $srv, pyproject at $pkg"; exit 1; }
+          echo "VERSION=$pkg" >> "$GITHUB_ENV"
+      - name: Wait until PyPI serves the version
+        run: |
+          for i in $(seq 1 30); do
+            curl -fsS "https://pypi.org/pypi/mosaix-format/$VERSION/json" >/dev/null && exit 0
+            sleep 10
+          done
+          echo "::error::mosaix-format $VERSION is not on PyPI"; exit 1
+      - name: Install cosign
+        uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
+      - name: Download and verify mcp-publisher
+        run: |
+          set -euo pipefail
+          archive="mcp-publisher_linux_amd64.tar.gz"
+          base_url="https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}"
+          curl --fail --location --silent --show-error --output "$archive" "$base_url/$archive"
+          curl --fail --location --silent --show-error --output "$archive.sigstore.json" "$base_url/$archive.sigstore.json"
+          cosign verify-blob \
+            --bundle "$archive.sigstore.json" \
+            --certificate-identity "https://github.com/modelcontextprotocol/registry/.github/workflows/release.yml@refs/tags/${MCP_PUBLISHER_VERSION}" \
+            --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
+            "$archive"
+          tar xzf "$archive" mcp-publisher
+      - name: Publish to the MCP Registry
+        run: |
+          ./mcp-publisher login github-oidc
+          ./mcp-publisher publish

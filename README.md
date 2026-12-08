@@ -229,24 +229,24 @@ Reads every `.md` file, preserves existing frontmatter, and adds the missing COR
 ## Reference MCP server
 
 ```bash
-git clone https://github.com/mosaix-format/spec && cd spec
-pip install mosaix-format                       # enables the query tools
-python -m mosaix_mcp /path/to/vault             # read-only by default; --writable to allow writes
+uvx mosaix-format mcp /path/to/vault --index    # nothing to install; read-only, --writable to allow writes
+# or: pip install mosaix-format && mosaix-mcp /path/to/vault --index
 ```
 
-Register it in Claude Desktop, Claude Code or any MCP client:
+Register it in Claude Desktop, Claude Code, Cursor, VS Code or any MCP client:
 
 ```json
 {
   "mcpServers": {
     "mosaix": {
-      "command": "python",
-      "args": ["-m", "mosaix_mcp", "/path/to/vault", "--index"],
-      "cwd": "/path/to/spec"
+      "command": "uvx",
+      "args": ["mosaix-format", "mcp", "/path/to/vault", "--index"]
     }
   }
 }
 ```
+
+Every release publishes it to the [MCP Registry](https://registry.modelcontextprotocol.io) as `io.github.mosaix-format/mosaix` ([`server.json`](server.json)), where MCP clients and directories find it. From a clone of this repository, `python -m mosaix_mcp /path/to/vault` runs the same code.
 
 A minimal MCP server (JSON-RPC 2.0 over stdio, stdlib-only Python). Six core tools are the portable contract: `read_note`, `search`, `list_notes`, `write_note`, `move_note`, `delete_note` ([`MCP-TOOL-SURFACE.md`](MCP-TOOL-SURFACE.md)). Extensions add `query`, `triples`, `entities`, `neighbours` (rows, never bodies), `compose`, `check`, `history`, dossiers (`list_dossiers`, `read_dossier`, `update_dossier`), `switch_vault`, `reindex`, and a read-only `sql` with `--allow-sql`. Writes are validated against §10 before they are saved, and a replaced note is kept as a superseded version. No vector DB, no network: the "SQLite" of Mosaix, not the "PostgreSQL". Details: [`mosaix_mcp/README.md`](mosaix_mcp/README.md).
 

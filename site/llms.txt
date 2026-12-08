@@ -17,7 +17,7 @@ Mosaix Format is a specification, not software: it defines what a note carries a
 ## Library and query
 
 - [mosaix-format on PyPI](https://pypi.org/project/mosaix-format/): `pip install mosaix-format`. Python 3.10+, no dependencies. `mosaix check` runs the reference checker; `mosaix query`, `triples`, `entities`, `neighbours` read the vault as a database (§4.1); `mosaix index`, `search`, `sql` use an optional SQLite + FTS5 cache in `.mosaix/`.
-- [Source repository](https://github.com/mosaix-format/spec): the specification, the checker, the library, the reference MCP server (`python -m mosaix_mcp <vault>`), the conformance and query corpora.
+- [Source repository](https://github.com/mosaix-format/spec): the specification, the checker, the library, the reference MCP server (`uvx mosaix-format mcp <vault>`, or `python -m mosaix_mcp <vault>` from a clone; MCP Registry name `io.github.mosaix-format/mosaix`), the conformance and query corpora.
 
 ## Example
 
