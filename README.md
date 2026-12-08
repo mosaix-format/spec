@@ -60,7 +60,7 @@ Agents need knowledge they can read in small, trustworthy pieces. People need do
 
 - On a vault: the [MCP benchmark](https://mosaixformat.org/mcp-benchmark-v120.html) compares an MCP server over atomic Mosaix notes with one monolithic file of the same content (industrial catalogue, 35 to 558 notes, 7 models, N=1 per arm, so directional only). The atomic arm was cheaper for most models, with two documented exceptions.
 - The ~5.7× token reduction quoted elsewhere comes from a [code-generation study](https://mosaixformat.org/why-one-note-at-a-time.html) (one task per note vs the whole specification in one prompt). It is evidence for bounded context, not a measurement of knowledge retrieval.
-- A comparison with a standard RAG pipeline on the same questions is not done yet.
+- Against a standard RAG pipeline on the same documents and questions ([article](https://mosaixformat.org/mosaix-vs-rag-benchmark.html), [code and results](bench/rag-vs-mosaix/RESULTS.md); one anonymised product catalogue with two sources, 100 frozen questions, N=3 runs per arm, GPT-6 Luna and Claude Haiku 5.5): where the sources disagree, plain RAG surfaced 0% of the contradictions and an agent with grep on the raw files 53%; agents on the Mosaix vault surfaced 100% in every run. Reading the matching note and answering in one call cost $0.00018 per question, half of plain RAG. In a concurrent-write test, a document store lost 44 of 120 updates; Mosaix with `if_version` lost none.
 
 ## How Mosaix compares
 

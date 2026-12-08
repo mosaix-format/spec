@@ -685,16 +685,16 @@ Kept: 4 notes still link here.</div></li>
 <section class="sec dark">
   <div class="wrap">
     <div class="kick" style="color:rgba(239,234,224,.5)"><span><span class="no">06</span>Why it matters</span></div>
-    <h2>The format does the work, not the model.</h2>
-    <p class="sub">Same model, same task, same pass rate. Change the input structure, change everything.</p>
+    <h2>Mosaix is the layer before RAG.</h2>
+    <p class="sub">Same documents, same questions, same model. When two sources disagree, RAG hands the model one value. A Mosaix vault hands it both.</p>
 
     <div class="ev7-stats">
-      <div><div class="lab">Data read per query</div><b><span class="cnt" data-n="5.2" data-dec="1">0</span>× <small>less data per query</small></b></div>
-      <div><div class="lab">Token reduction, CRUD cycle</div><b><span class="cnt" data-n="1.87" data-dec="2">0</span>× <small>fewer total tokens</small></b></div>
-      <div><div class="lab">Raw tokens used, CRUD cycle</div><b><span class="cnt" data-n="236">0</span>K <small>vs 443K tokens</small></b></div>
-      <div><div class="lab">Cost per CRUD cycle</div><b><span class="cnt" data-n="1.55" data-dec="2">0</span>× <small>$0.0064 vs $0.0099</small></b></div>
+      <div><div class="lab">Contradictions surfaced</div><b><span class="cnt" data-n="100">0</span>% <small>vs 0% with standard RAG</small></b></div>
+      <div><div class="lab">Best agent without Mosaix</div><b><span class="cnt" data-n="53">0</span>% <small>of contradictions, grep on raw files</small></b></div>
+      <div><div class="lab">Cost per question</div><b><span class="cnt" data-n="2">0</span>× <small>cheaper than RAG, one call</small></b></div>
+      <div><div class="lab">Concurrent updates lost</div><b><span class="cnt" data-n="0">0</span> <small>vs 44 of 120 in a document store</small></b></div>
     </div>
-    <p class="sub" style="font-size:13px;margin-top:18px">Our own tests, N=1, not yet replicated. The 5.2× is one cross-document question on a 10-file vault (3.5&nbsp;KB read vs 18&nbsp;KB; 2.9× on average over six questions); the other figures are one CRUD cycle. A broader vault benchmark, also N=1, is in <a href="mcp-benchmark-v120.html" style="color:inherit;text-decoration:underline">the MCP benchmark</a>. The 5.72× in <a href="why-one-note-at-a-time.html" style="color:inherit;text-decoration:underline">Why one note at a time</a> is a code-generation study, not retrieval.</p>
+    <p class="sub" style="font-size:13px;margin-top:18px">Our own benchmark, N=3 runs per arm, 24 runs, GPT-6 Luna and Claude Haiku 5.5: 100 frozen questions on an anonymised two-source product catalogue, 60 of them with sources that disagree. One domain, not yet replicated by a third party. Method, limits and code in <a href="mosaix-vs-rag-benchmark.html" style="color:inherit;text-decoration:underline">Mosaix is the layer before RAG</a>. The earlier, smaller <a href="mcp-benchmark-v120.html" style="color:inherit;text-decoration:underline">MCP benchmark</a> is N=1.</p>
 
   </div>
 </section>
