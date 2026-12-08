@@ -58,3 +58,10 @@ The specification defines files, not software (§8). The tools here are referenc
 ## License
 
 By contributing you agree that your contribution is released under [CC BY-SA 4.0](LICENSE.md), the same license as the specification.
+
+## Releasing `mosaix-format`
+
+1. Raise the version in `mosaix-py/pyproject.toml`, in `server.json` (both `version` fields) and in `SERVER_INFO` in `mosaix_mcp/server.py`; `mosaix-py/tests/test_mcp_registry.py` fails if they differ.
+2. Publish a GitHub release. The `publish-pypi.yml` workflow builds the package with `mosaix-py/build_dist.py` (which copies `mosaix_mcp/` into it), smoke-tests the wheel, publishes it to PyPI and then publishes `server.json` to the MCP Registry.
+
+To build locally: `pip install build && python mosaix-py/build_dist.py`, then `python mosaix-py/smoke_test_wheel.py mosaix-py/dist`.

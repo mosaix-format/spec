@@ -769,13 +769,13 @@ python audit_reference.py <span id="tpath">~/vaults/example-vault</span>
   <div class="rlab" style="margin-top:48px">Reference tools</div>
   <div class="skills-grid">
     <a href="https://pypi.org/project/mosaix-format/"><b>mosaix-format</b><small>The Python library and CLI: check a vault, query it like a database, follow its graph. On PyPI, no dependencies.</small></a>
-    <a href="spec.html#mcp-server"><b>MCP server</b><small>Tools over stdio: read, write, search, compose, dossiers, check, list. Writes validate against §10. No dependencies, no network.</small></a>
+    <a href="spec.html#mcp-server"><b>MCP server</b><small>Tools over stdio: read, write, search, query, compose, dossiers, check. <span class="mono">uvx mosaix-format mcp</span>, listed in the MCP Registry. Writes validate against §10. No network.</small></a>
     <a href="spec.html#vault-scaffolding"><b>mosaix_init.py</b><small>Scaffold a new vault: standard folders, meta note, open-questions ledger, GitHub Actions workflow.</small></a>
     <a href="spec.html#vault-migration"><b>mosaix_migrate.py</b><small>Bring an existing Markdown vault toward conformance. Best-effort inference, body untouched, <code>--dry-run</code> first.</small></a>
   </div>
   <pre class="install"><code>pip install mosaix-format                       # library + CLI
 mosaix query ~/vaults/my-vault 'type:decision'  # the vault as a database
-python -m mosaix_mcp ~/vaults/my-vault          # start the MCP server
+uvx mosaix-format mcp ~/vaults/my-vault --index # start the MCP server
 python mosaix_init.py my-vault --with-examples  # scaffold a new vault
 python mosaix_migrate.py ~/notes --dry-run      # preview migration</code></pre>
   <p class="cap">Skills teach <em>what</em> to write and how to validate it. The tools above connect any agent to a vault. How to produce knowledge at scale — enrichment, ingest, retrieval — is out of scope (§8), and that's where implementations compete.</p>
