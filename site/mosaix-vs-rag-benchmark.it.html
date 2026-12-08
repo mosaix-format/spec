@@ -43,6 +43,29 @@
   footer .fb{display:flex;align-items:center;gap:10px}footer svg{width:20px;height:20px;color:var(--ink)}
   footer a{text-decoration:underline}
   @media (max-width:900px){.doc h1{font-size:34px}nav.top ul{display:none}}
+  .kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:0 0 28px}
+  .kpi{border:1px solid var(--line);padding:16px 18px;background:var(--paper2)}
+  .kpi .n{font:600 40px/1 var(--sans);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+  .kpi .n.good{color:var(--green)}.kpi .n.bad{color:var(--red)}
+  .kpi .l{font:13.5px/1.4 var(--sans);color:var(--ink2);margin-top:8px}
+  .kpi .l b{color:var(--ink)}
+  .short{border-left:3px solid var(--ink);padding:4px 0 4px 18px;margin:0 0 44px}
+  .short p{font:600 13px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--ink3);margin:0 0 8px}
+  .short ol{margin:0;padding-left:20px;font-size:16px}.short li{margin:0 0 6px}
+  .fig{margin:18px 0 30px;font-family:var(--sans)}
+  .fig .ttl{font:600 15px var(--sans);margin:0 0 4px}
+  .fig .sub{font:13px var(--sans);color:var(--ink3);margin:0 0 14px}
+  .bars{display:grid;grid-template-columns:150px 1fr 92px;gap:8px 12px;align-items:center;font-size:13.5px}
+  .bars .k{font:500 12.5px var(--mono);white-space:nowrap}
+  .bars .track{height:22px;background:var(--paper2);display:flex;overflow:hidden}
+  .bars .track i{display:block;height:100%}
+  .bars .v{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+  .bars .hl .k,.bars .hl.v{font-weight:700}
+  .g{background:var(--green)}.r{background:var(--red)}.y{background:var(--gold)}.gr{background:#a59f92}.ink{background:var(--ink)}
+  .legend{display:flex;flex-wrap:wrap;gap:16px;font:12.5px var(--sans);color:var(--ink3);margin:10px 0 0}
+  .legend i{display:inline-block;width:10px;height:10px;margin-right:6px;vertical-align:-1px}
+  .bars.wide{grid-template-columns:190px 1fr 92px}
+  @media (max-width:640px){.kpis{grid-template-columns:1fr}.bars,.bars.wide{grid-template-columns:96px 1fr 78px;font-size:12px}.bars .k{font-size:11px;white-space:normal}}
 </style>
 </head>
 <body>
@@ -58,6 +81,21 @@
   <h1>Mosaix è il livello prima del RAG</h1>
   <p style="font:13px var(--sans);color:var(--ink3);margin-bottom:16px"><a href="mosaix-vs-rag-benchmark.html" style="text-decoration:underline">English version</a></p>
   <p class="lede">Stessi documenti, stesse domande, stesso modello. Quando due fonti non concordano, una pipeline RAG standard ha mostrato il disaccordo nello 0% dei casi. Gli agenti che leggono un vault Mosaix lo hanno mostrato nel 100% dei casi, in ogni run, spendendo fino alla metà per domanda.</p>
+  <div class="kpis" aria-label="Risultati principali">
+    <div class="kpi"><div class="n good">100%</div><div class="l">delle contraddizioni mostrate dagli <b>agenti su un vault Mosaix</b>, in tutte le 9 run, con entrambi i modelli.</div></div>
+    <div class="kpi"><div class="n bad">0%</div><div class="l">mostrate dal <b>RAG standard</b>, che ne ha nascoste il 72–87% dietro un solo valore dato per certo.</div></div>
+    <div class="kpi"><div class="n">½</div><div class="l"><b>il costo del RAG</b> per domanda quando la nota giusta viene letta dal codice e il modello è chiamato una volta: 0,00018 contro 0,00035 USD.</div></div>
+    <div class="kpi"><div class="n good">0</div><div class="l"><b>aggiornamenti persi</b> con quattro agenti che scrivono insieme. Un archivio a documenti ne ha persi 44 su 120.</div></div>
+  </div>
+  <div class="short">
+    <p>In breve</p>
+    <ol>
+      <li>Decide l'archivio, non il modello: il contesto del RAG conteneva entrambi i valori solo nello 0–5% dei casi.</li>
+      <li>Un agente con grep sui file grezzi arriva a metà: 53% mostrate, a 1,7 volte il costo dell'agente Mosaix.</li>
+      <li>Le note atomiche costano poco, è il loop dell'agente che costa. Senza loop Mosaix è il braccio più economico.</li>
+    </ol>
+  </div>
+
 
   <h2 id="question">La domanda</h2>
   <p>La conoscenza di un'azienda arriva quasi sempre da più fonti, e le fonti non sempre concordano. L'ERP dice che un tubo pesa 7,28 kg/m, il catalogo stampato dice 7,85. Una pipeline di retrieval che restituisce i chunk più vicini dà al modello uno dei due valori, e il modello lo presenta come un fatto. Nessuno vede che ce n'era un secondo.</p>
@@ -77,6 +115,18 @@
   <p>Tre run contate per braccio, con GPT-6 Luna su tutti e cinque i bracci e Claude Haiku 5.5 sui primi tre. 24 run in tutto, 3,67 USD su OpenRouter compresi prove ed embedding.</p>
 
   <h2 id="results">Risultati</h2>
+  <div class="fig">
+    <p class="ttl">Contraddizioni: mostrate o nascoste</p>
+    <p class="sub">GPT-6 Luna, 60 domande in cui le fonti non concordano, media di 3 run.</p>
+    <div class="bars">
+    <span class="k">rag</span><span class="track" role="img" aria-label="rag: mostrate 0%, 72%, 11%"><i class="g" style="width:0%"></i><i class="gr" style="width:17%"></i><i class="r" style="width:72%"></i><i class="ink" style="width:11%"></i></span><span class="v">0% mostrate</span>
+    <span class="k">rag-agent</span><span class="track" role="img" aria-label="rag-agent: mostrate 6%, 79%, 5%"><i class="g" style="width:6%"></i><i class="gr" style="width:10%"></i><i class="r" style="width:79%"></i><i class="ink" style="width:5%"></i></span><span class="v">6% mostrate</span>
+    <span class="k">files-agent</span><span class="track" role="img" aria-label="files-agent: mostrate 53%, 41%, 1%"><i class="g" style="width:53%"></i><i class="gr" style="width:5%"></i><i class="r" style="width:41%"></i><i class="ink" style="width:1%"></i></span><span class="v">53% mostrate</span>
+    <span class="k hl">mosaix</span><span class="track" role="img" aria-label="mosaix: mostrate 100%, 0%, 0%"><i class="g" style="width:100%"></i><i class="gr" style="width:0%"></i><i class="r" style="width:0%"></i><i class="ink" style="width:0%"></i></span><span class="v hl">100% mostrate</span>
+    <span class="k hl">mosaix-direct</span><span class="track" role="img" aria-label="mosaix-direct: mostrate 100%, 0%, 0%"><i class="g" style="width:100%"></i><i class="gr" style="width:0%"></i><i class="r" style="width:0%"></i><i class="ink" style="width:0%"></i></span><span class="v hl">100% mostrate</span>
+    </div>
+    <div class="legend"><span><i class="g"></i>mostrate (entrambi i valori, con la fonte)</span><span><i class="gr"></i>un valore, conflitto dichiarato</span><span><i class="r"></i>nascoste (un valore dato per certo)</span><span><i class="ink"></i>sbagliate</span></div>
+  </div>
   <div style="overflow-x:auto">
   <table>
     <tr><th>Braccio (GPT-6 Luna)</th><th>Conflitti mostrati</th><th>Nascosti</th><th>Fatti concordi giusti</th><th>$ / domanda</th></tr>
@@ -91,15 +141,45 @@
 
   <h3>Decide l'archivio, non il modello</h3>
   <p>Prima di chiamare qualsiasi modello abbiamo misurato quante volte il contesto di ogni braccio conteneva entrambi i valori in conflitto. Per il RAG lo 0%, per l'agente RAG il 5%, per Mosaix il 100%. Nessun modello può segnalare un disaccordo che non legge. E un modello più forte non risolve: GPT-6 Luna come agente RAG ha nascosto più conflitti di Haiku (79% contro 47%). Ha fatto meno errori veri e propri, ma ha affermato un solo valore con sicurezza.</p>
+  <div class="fig">
+    <p class="ttl">Il contesto contiene almeno entrambi i valori?</p>
+    <p class="sub">Misurato prima di chiamare il modello: quota delle 60 domande in conflitto in cui il testo letto dal braccio contiene entrambi i valori.</p>
+    <div class="bars">
+    <span class="k">rag</span><span class="track" role="img" aria-label="rag: 0%"><i class="r" style="width:0.6%"></i></span><span class="v">0%</span>
+    <span class="k">rag-agent</span><span class="track" role="img" aria-label="rag-agent: 5%"><i class="r" style="width:5%"></i></span><span class="v">5%</span>
+    <span class="k hl">mosaix</span><span class="track" role="img" aria-label="mosaix: 100%"><i class="g" style="width:100%"></i></span><span class="v hl">100%</span>
+    <span class="k hl">mosaix-direct</span><span class="track" role="img" aria-label="mosaix-direct: 100%"><i class="g" style="width:100%"></i></span><span class="v hl">100%</span>
+    </div>
+  </div>
 
   <h3>Un agente standard aiuta, a metà</h3>
   <p>Il files-agent ha fatto molto meglio del RAG: con grep spesso trovava sia il record ERP sia la riga del catalogo. Ha comunque mostrato solo il 53% dei conflitti, con 5,2 chiamate al modello per domanda contro 3,5 dell'agente Mosaix, e costando 1,7 volte tanto.</p>
 
   <h3>Le note atomiche costano poco, il loop no</h3>
   <p>L'agente Mosaix legge meno testo delle fonti di ogni altro braccio agentico, circa 1.200 token per domanda. Costa comunque il doppio del RAG semplice, perché ogni giro del loop rimanda istruzioni, definizioni degli strumenti e conversazione. Tolto il loop, il vault diventa l'opzione più economica: mosaix-direct usa 864 token in ingresso per domanda e costa la metà del RAG semplice, con tutte le risposte giuste.</p>
+  <div class="fig">
+    <p class="ttl">Costo per domanda</p>
+    <p class="sub">GPT-6 Luna, USD, media di 3 run. Tra parentesi: chiamate al modello per domanda.</p>
+    <div class="bars">
+    <span class="k">rag-agent <span style="color:var(--ink3);font-weight:400">(5,6)</span></span><span class="track" role="img" aria-label="rag-agent: 0,00190 USD"><i class="gr" style="width:100.0%"></i></span><span class="v">0,00190</span>
+    <span class="k">files-agent <span style="color:var(--ink3);font-weight:400">(5,2)</span></span><span class="track" role="img" aria-label="files-agent: 0,00122 USD"><i class="gr" style="width:64.2%"></i></span><span class="v">0,00122</span>
+    <span class="k">mosaix <span style="color:var(--ink3);font-weight:400">(3,5)</span></span><span class="track" role="img" aria-label="mosaix: 0,00073 USD"><i class="g" style="width:38.4%"></i></span><span class="v">0,00073</span>
+    <span class="k">rag <span style="color:var(--ink3);font-weight:400">(1)</span></span><span class="track" role="img" aria-label="rag: 0,00035 USD"><i class="gr" style="width:18.4%"></i></span><span class="v">0,00035</span>
+    <span class="k hl">mosaix-direct <span style="color:var(--ink3);font-weight:400">(1)</span></span><span class="track" role="img" aria-label="mosaix-direct: 0,00018 USD"><i class="g" style="width:9.5%"></i></span><span class="v hl">0,00018</span>
+    </div>
+  </div>
 
   <h3>Scritture</h3>
   <p>Quattro agenti hanno aggiornato insieme gli stessi 40 articoli, 120 aggiornamenti per run, su 5 seed. Un archivio a documenti che tiene un valore per campo ha perso in media 44 aggiornamenti (40–49), e i valori sovrascritti sono spariti. Mosaix con <code>if_version</code> non ne ha perso nessuno: una scrittura su una versione vecchia viene rifiutata e ripetuta, e ogni valore precedente resta nella storia della nota. Questa parte usa agenti deterministici: misura il protocollo dell'archivio, non un modello.</p>
+  <div class="fig">
+    <p class="ttl">Aggiornamenti concorrenti persi</p>
+    <p class="sub">4 agenti, 120 aggiornamenti sugli stessi 40 articoli, media di 5 seed (min–max).</p>
+    <div class="bars wide">
+    <span class="k">docstore</span><span class="track" role="img" aria-label="docstore: 43,6"><i class="r" style="width:36.3%"></i></span><span class="v">43,6 <span style="color:var(--ink3)">(40–49)</span></span>
+    <span class="k">mosaix, no if_version</span><span class="track" role="img" aria-label="mosaix, no if_version: 11,8"><i class="r" style="width:9.8%"></i></span><span class="v">11,8 <span style="color:var(--ink3)">(3–18)</span></span>
+    <span class="k hl">mosaix + if_version</span><span class="track" role="img" aria-label="mosaix + if_version: 0"><i class="g" style="width:0.6%"></i></span><span class="v hl">0 <span style="color:var(--ink3)">(0)</span></span>
+    </div>
+  </div>
 
   <h2 id="limits">Cosa non dimostra</h2>
   <ul>
