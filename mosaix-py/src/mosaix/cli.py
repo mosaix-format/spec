@@ -8,6 +8,7 @@
     mosaix index <vault> [--rebuild]
     mosaix sql <vault> "SELECT …" [--json]
     mosaix search <vault> TEXT [--in QUERY] [--limit N] [--json]
+    mosaix mcp [vault] [--writable] [--index] [--allow-sql] [--verbose]
 """
 from __future__ import annotations
 
@@ -86,7 +87,18 @@ def main() -> None:
     se.add_argument("--fields", default="")
     se.add_argument("--json", action="store_true")
 
+    mc = sub.add_parser("mcp", help="Start the reference MCP server on stdio (read-only unless --writable)")
+    mc.add_argument("vault", nargs="?", default=None,
+                    help="Vault to load (optional: the switch_vault tool loads one at runtime)")
+    mc.add_argument("--writable", action="store_true", help="Allow write tools")
+    mc.add_argument("--index", action="store_true", help="Keep the query cache in <vault>/.mosaix/index.sqlite")
+    mc.add_argument("--allow-sql", action="store_true", help="Expose the read-only sql tool (implies --index)")
+    mc.add_argument("--verbose", action="store_true", help="Verbose errors on stderr")
+
     args = parser.parse_args()
+    if args.command == "mcp":
+        _mcp(args)
+        return
     if args.command is None:
         parser.print_help()
         sys.exit(0)
@@ -130,6 +142,18 @@ def main() -> None:
     if report.warnings:
         sys.exit(2)
     sys.exit(0)
+
+
+def _mcp(args) -> None:
+    try:
+        from mosaix_mcp.__main__ import main as mcp_main
+    except ImportError:
+        print("mosaix mcp: the server module is missing; reinstall with pip install -U mosaix-format", file=sys.stderr)
+        sys.exit(1)
+    argv = [args.vault] if args.vault else []
+    argv += [f for f, on in (("--writable", args.writable), ("--index", args.index),
+                             ("--allow-sql", args.allow_sql), ("--verbose", args.verbose)) if on]
+    mcp_main(argv)
 
 
 def _cell(v) -> str:

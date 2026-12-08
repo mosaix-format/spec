@@ -9,13 +9,18 @@ Minimal, stdlib-only Python MCP server for [Mosaix Format](../Mosaix-Format-v2.1
 ## Install
 
 ```bash
-git clone https://github.com/mosaix-format/spec && cd spec
-# No install needed: run it as a package. `pip install mosaix-format` adds the query tools.
+uvx mosaix-format mcp /path/to/vault       # nothing to install (uv)
+pip install mosaix-format                  # gives the `mosaix-mcp` command and the query tools
 ```
+
+From a clone of the repository, `python -m mosaix_mcp` runs the same server with no install.
 
 ## Usage
 
 ```bash
+# Installed: mosaix-mcp takes the same arguments as python -m mosaix_mcp
+mosaix-mcp /path/to/vault --index
+
 # Start without a vault — choose which vault to load via switch_vault tool
 python -m mosaix_mcp --writable
 
