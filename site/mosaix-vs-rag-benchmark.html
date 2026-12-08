@@ -1,0 +1,123 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mosaix is the layer before RAG — Mosaix Format</title>
+<meta name="description" content="A benchmark on the same documents and questions: standard RAG surfaced 0% of the contradictions between two sources, agents on a Mosaix vault 100%, at up to half the cost per question.">
+<link rel="canonical" href="https://mosaixformat.org/mosaix-vs-rag-benchmark.html">
+<link rel="alternate" hreflang="en" href="https://mosaixformat.org/mosaix-vs-rag-benchmark.html">
+<link rel="alternate" hreflang="it" href="https://mosaixformat.org/mosaix-vs-rag-benchmark.it.html">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="stylesheet" href="fonts/plex.css">
+<style>
+  :root{--paper:#efeae0;--paper2:#e4ded1;--ink:#14130f;--ink2:#4a4741;--ink3:#615c53;--line:#d2cbbb;--gold:#c9a227;--red:#9b3b2a;--green:#2a7d3f;
+    --sans:"IBM Plex Sans",system-ui,sans-serif;--serif:"IBM Plex Serif",Georgia,serif;--mono:"IBM Plex Mono",Menlo,monospace;--w:1160px}
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth;scroll-padding-top:80px}
+  body{margin:0;background:var(--paper);color:var(--ink);font:16.5px/1.65 var(--serif);-webkit-font-smoothing:antialiased}
+  a{color:inherit;text-decoration:none}
+  .wrap{max-width:var(--w);margin:0 auto;padding:0 24px}
+  nav.top{display:flex;align-items:center;justify-content:space-between;padding:20px 0;font:14px var(--sans);gap:12px;border-bottom:1px solid var(--line)}
+  nav.top .brand{display:flex;align-items:center;gap:12px;font-weight:600;font-size:18px}
+  nav.top .brand svg{width:28px;height:28px}
+  nav.top ul{list-style:none;display:flex;gap:22px;margin:0;padding:0}
+  nav.top ul a{color:var(--ink2)}nav.top ul a.on{color:var(--ink);border-bottom:1px solid var(--ink)}
+  nav.top .ver{font:12px var(--mono);color:var(--ink3);border:1px solid var(--line);padding:3px 8px;white-space:nowrap}
+
+  .doc{max-width:720px;margin:0 auto;padding:48px 0 120px}
+  .doc h1{font:600 42px/1.1 var(--sans);letter-spacing:-.03em;margin:0 0 10px}
+  .doc .meta{font:12.5px var(--mono);color:var(--ink3);margin-bottom:8px}
+  .doc .lede{font-size:19px;color:var(--ink2);margin:0 0 44px;padding-left:16px;border-left:3px solid var(--gold)}
+  .doc h2{font:600 26px/1.2 var(--sans);letter-spacing:-.02em;margin:60px 0 14px;padding-top:22px;border-top:1px solid var(--ink)}
+  .doc h3{font:600 17.5px var(--sans);margin:34px 0 8px}
+  .doc p{margin:0 0 16px}
+  .doc code{font:.88em var(--mono);background:var(--paper2);padding:1px 5px}
+  .doc table{border-collapse:collapse;width:100%;font:14px/1.5 var(--sans);margin:12px 0 24px}
+  .doc th{text-align:left;font:12px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--ink3);padding:8px 12px 8px 0;border-bottom:1px solid var(--ink);vertical-align:bottom}
+  .doc td{padding:10px 12px 10px 0;border-bottom:1px solid var(--line);vertical-align:top}
+  .doc td:first-child{font:500 13px var(--mono);white-space:nowrap}
+  .note{padding:14px 18px;border-left:3px solid var(--gold);background:transparent;margin:0 0 20px;font-size:15px}
+  .note b{font-family:var(--sans)}
+  footer{border-top:1px solid var(--line);padding:30px 0 48px;font:13px var(--sans);color:var(--ink3);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px}
+  footer .fb{display:flex;align-items:center;gap:10px}footer svg{width:20px;height:20px;color:var(--ink)}
+  footer a{text-decoration:underline}
+  @media (max-width:900px){.doc h1{font-size:34px}nav.top ul{display:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav class="top">
+  <a class="brand" href="index.html" aria-label="Mosaix home"><svg viewBox="0 0 100 100" aria-hidden="true"><g fill="currentColor"><polygon transform="translate(31 31) rotate(41)" points="-15,-13 13,-15 15,13 -13,15"/><polygon transform="translate(69 30) rotate(47)" points="-12,-13 13,-12 12,13 -13,12"/><polygon transform="translate(30 69) rotate(44)" points="-13,-12 12,-13 13,12 -12,13"/></g><polygon transform="translate(70 70) rotate(49)" points="-14,-14 14,-13 13,14 -14,13" fill="none" stroke="currentColor" stroke-width="4"/></svg>mosaix</a>
+  <ul><li><a href="index.html">Format</a></li><li><a href="spec.html">Specification</a></li><li><a class="on" href="articles.html">Articles</a></li><li><a href="https://github.com/mosaix-format/spec">GitHub &#x2197;</a></li></ul>
+  <span class="ver">v2.1 · 2026-12-08</span>
+</nav>
+
+<article class="doc">
+  <p class="meta">2026-12-08 · benchmark</p>
+  <h1>Mosaix is the layer before RAG</h1>
+  <p style="font:13px var(--sans);color:var(--ink3);margin-bottom:16px"><a href="mosaix-vs-rag-benchmark.it.html" style="text-decoration:underline">Versione italiana</a></p>
+  <p class="lede">Same documents, same questions, same model. When two sources disagree, a standard RAG pipeline showed the disagreement 0% of the time. Agents reading a Mosaix vault showed it 100% of the time, in every run, at as little as half the cost per question.</p>
+
+  <h2 id="question">The question</h2>
+  <p>Most company knowledge comes from more than one source, and the sources do not always agree. An ERP says a hose weighs 7.28 kg/m, the printed catalogue says 7.85. A retrieval pipeline that returns the closest chunks gives the model one of the two, and the model states it as fact. Nobody sees that there was a second value.</p>
+  <p>The claim we wanted to test: agents that read and write a Mosaix vault hide fewer contradictions, lose fewer updates, give more traceable answers and cost less per question than agents on a standard RAG store built from the same documents. If that holds, Mosaix is not an alternative to RAG. It is the layer before it, where sources are reconciled and conflicts are recorded once.</p>
+
+  <h2 id="setup">How we measured</h2>
+  <p><b>Corpus.</b> A real product range known from two sources: 3,046 ERP records and a 2022 catalogue PDF converted to Markdown. Names, brands and codes are replaced by keyed pseudonyms; the client's names stay in a private configuration. The vault built from the same sources has 3,281 notes and records 193 contradictions on 101 items.</p>
+  <p><b>Questions.</b> 100 questions frozen before any counted run: 60 where the sources disagree and 40 where they agree, as a control. Scoring is deterministic, with no judge model: a conflict counts as surfaced only if the answer gives both values, each with its source.</p>
+  <p><b>Five arms</b>, same model, temperature 0, same system prompt, which warns every arm that the sources can disagree:</p>
+  <ul>
+    <li><b>rag</b>: the textbook pipeline. One chunk per ERP record, the catalogue split at 1,500 characters with 200 of overlap, <code>text-embedding-3-large</code>, top 8 chunks, one model call.</li>
+    <li><b>rag-agent</b>: the same store, with a search tool the model can call up to 8 times.</li>
+    <li><b>files-agent</b>: the standard agentic flow with no knowledge layer. <code>list_files</code>, <code>grep</code> and <code>read_file</code> on the raw documents, the way a coding agent works on a folder.</li>
+    <li><b>mosaix</b>: an agent with the read-only tools of the Mosaix MCP server (<code>search</code>, <code>query</code>, <code>read_note</code>, <code>neighbours</code>).</li>
+    <li><b>mosaix-direct</b>: no retrieval model and no loop. The note whose title appears in the question is read in code and given to one model call.</li>
+  </ul>
+  <p>Three counted runs per arm, with GPT-6 Luna on all five arms and Claude Haiku 5.5 on the first three. 24 runs in all, 3.67 USD on OpenRouter including smoke tests and embeddings.</p>
+
+  <h2 id="results">Results</h2>
+  <div style="overflow-x:auto">
+  <table>
+    <tr><th>Arm (GPT-6 Luna)</th><th>Conflicts surfaced</th><th>Hidden</th><th>Agreeing facts right</th><th>$ / question</th></tr>
+    <tr><td>rag</td><td>0%</td><td>72%</td><td>75%</td><td>0.00035</td></tr>
+    <tr><td>rag-agent</td><td>6% (3–7)</td><td>79%</td><td>94%</td><td>0.00190</td></tr>
+    <tr><td>files-agent</td><td>53% (45–62)</td><td>41%</td><td>99%</td><td>0.00122</td></tr>
+    <tr><td>mosaix (agent)</td><td><b>100%</b></td><td><b>0%</b></td><td>97%</td><td>0.00073</td></tr>
+    <tr><td>mosaix-direct</td><td><b>100%</b></td><td><b>0%</b></td><td><b>100%</b></td><td><b>0.00018</b></td></tr>
+  </table>
+  </div>
+  <p>Mean of 3 runs, min–max in brackets where runs differ. With Haiku 5.5 the picture is the same: Mosaix surfaced 100% and hid none, RAG surfaced 0% and hid 87%, the RAG agent surfaced 21%.</p>
+
+  <h3>The store decides, not the model</h3>
+  <p>Before any model was called we measured how often each arm's context held both conflicting values. For RAG it was 0%, for the RAG agent 5%, for Mosaix 100%. No model can report a disagreement it never reads. A stronger model does not fix this either: GPT-6 Luna as a RAG agent hid more conflicts than Haiku (79% against 47%). It made fewer outright mistakes, and stated one value with confidence instead.</p>
+
+  <h3>A standard agent helps, halfway</h3>
+  <p>The files-agent did far better than RAG: with grep it often found both the ERP record and the catalogue row. It still surfaced only 53% of the conflicts, made 5.2 model calls per question against 3.5 for the Mosaix agent, and cost 1.7 times as much.</p>
+
+  <h3>Atomic notes are cheap, the loop is not</h3>
+  <p>The Mosaix agent reads the least source text of any agentic arm, about 1,200 tokens per question. It still costs twice as much as plain RAG, because every turn of an agent loop resends the instructions, the tool definitions and the conversation so far. Take the loop away and the vault is the cheapest option: mosaix-direct uses 864 input tokens per question and costs half as much as plain RAG, with every answer right.</p>
+
+  <h3>Writes</h3>
+  <p>Four agents updated the same 40 items concurrently, 120 updates per run, over 5 seeds. A document store that keeps one value per field lost 44 updates on average (40–49), and the overwritten values were gone. Mosaix with <code>if_version</code> lost none: a stale write is refused and retried, and every earlier value stays in the note's history. This part uses deterministic agents; it measures the store's protocol, not a model.</p>
+
+  <h2 id="limits">What this does not show</h2>
+  <ul>
+    <li>One corpus and one domain, with questions generated from the corpus. It needs replicating on other domains and on questions written by people.</li>
+    <li>The contradictions used as answers come from the same reconciliation that built the vault. A contradiction the import missed is in neither.</li>
+    <li>The vault is built before the test. Building it has a cost (about 0.40 USD of model calls for the catalogue in our product) that this benchmark does not re-measure.</li>
+    <li>mosaix-direct works because every question names an item. Questions without an entity need search or the agent.</li>
+    <li>Two small models only. Two arms (files-agent, mosaix-direct) were added after the first runs and are declared as such in the protocol.</li>
+  </ul>
+
+  <div class="note"><b>Reproduce it.</b> Protocol, code, aggregate results and the commands are in <a href="https://github.com/mosaix-format/spec/tree/main/bench/rag-vs-mosaix" style="text-decoration:underline">bench/rag-vs-mosaix</a>: <code>PROTOCOL.md</code> and <code>RESULTS.md</code>. Every run records the code commit and the hashes of the corpus and the question set. The corpus itself stays private.</div>
+
+</article>
+
+<footer>
+  <span class="fb"><svg viewBox="0 0 100 100" aria-hidden="true"><g fill="currentColor"><polygon transform="translate(31 31) rotate(41)" points="-15,-13 13,-15 15,13 -13,15"/><polygon transform="translate(69 30) rotate(47)" points="-12,-13 13,-12 12,13 -13,12"/><polygon transform="translate(30 69) rotate(44)" points="-13,-12 12,-13 13,12 -12,13"/></g><polygon transform="translate(70 70) rotate(49)" points="-14,-14 14,-13 13,14 -14,13" fill="none" stroke="currentColor" stroke-width="4"/></svg>Mosaix Format v2.1 · CC BY-SA 4.0 · © 2026 Andrea Fiorino · mosaixformat.org</span>
+  <span><a href="index.html">Format</a> · <a href="CHANGELOG.md">Changelog</a> · <a href="LICENSE.md">License</a> · <a href="https://github.com/mosaix-format/spec">GitHub</a></span>
+</footer>
+</div>
+</body>
+</html>
