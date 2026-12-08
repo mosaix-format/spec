@@ -1,0 +1,3 @@
+# Build context for mcp.Dockerfile: the package comes from PyPI, only the example vault is copied.
+*
+!example-vault-bakery/vault/**
