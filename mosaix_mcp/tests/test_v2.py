@@ -11,8 +11,9 @@ from mosaix_mcp.vault import VaultIndex, parse_frontmatter  # noqa: E402
 EDGE = ROOT / "tests" / "conformance" / "edge-cases"
 
 
-def test_vendored_checker_matches_reference():
-    assert (ROOT / "mosaix_mcp" / "_audit.py").read_bytes() == (ROOT / "audit_reference.py").read_bytes()
+def test_server_has_no_copy_of_the_checker():
+    """#30: the server imports the checker from the library; it keeps no copy of its own."""
+    assert not (ROOT / "mosaix_mcp" / "_audit.py").exists()
 
 
 def test_check_uses_declared_version(tmp_path):
