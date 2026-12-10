@@ -753,7 +753,28 @@ class VaultIndex:
 
     def search(self, query: str, field: str | None = None,
                include_superseded: bool = False) -> list[dict]:
-        """Search notes. Mode depends on SEARCH_MODE env var:
+        """Search notes: first the notes the question names by title, `id` or code (step 0, #33,
+        `match` says which), then the text ranking of `_search_ranked`. ≤20 results."""
+        ranked = self._search_ranked(query, field, include_superseded)
+        if field is not None:
+            return ranked
+        from .resolve import resolve
+        named = resolve(self._notes, query, include_superseded, is_superseded)
+        if not named:
+            return ranked
+        by_path = {r["path"]: r for r in ranked}
+        first = []
+        for rel, how in named:
+            n = self._notes[rel]
+            fm = n["fm"] or {}
+            hit = by_path.pop(rel, None) or {"path": rel, "title": fm.get("title", n["stem"]),
+                                             "summary": fm.get("summary", ""), "score": None}
+            first.append({**hit, "match": how})
+        return (first + [r for r in ranked if r["path"] in by_path])[:20]
+
+    def _search_ranked(self, query: str, field: str | None = None,
+                       include_superseded: bool = False) -> list[dict]:
+        """Rank notes by text. Mode depends on SEARCH_MODE env var:
           - "reference": substring count across frontmatter fields (original)
           - "fusion": BM25 body + metadata field weighting (Mnemora approximation)
 

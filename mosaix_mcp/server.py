@@ -156,8 +156,9 @@ TOOLS = [
     {
         "name": "search",
         "description": (
-            "Case-insensitive substring search across vault notes. "
-            "Default searches summary + keywords + title. Returns up to 20 results sorted by score."
+            "Case-insensitive search across vault notes. First the notes the query names by title, "
+            "`id` or a code such as AB-1234/5 (`match`: title, id or code), then a text ranking over "
+            "summary + keywords + title. Returns up to 20 results."
         ),
         "inputSchema": {
             "type": "object",

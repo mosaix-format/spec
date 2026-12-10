@@ -8,6 +8,7 @@ and writes updated frontmatter. Does NOT modify note bodies.
 Usage:
     python mosaix_migrate.py <vault_dir> [--dry-run] [--git-dates]
     python mosaix_migrate.py <vault_dir> --to 2.0 [--apply]
+    python mosaix_migrate.py <vault_dir> --lite [--apply]
 
 --to 2.0      Move a 1.x vault to Mosaix 2.0 (RFC 0001 §7). Dry run unless --apply:
               adds a ULID `id` to notes without one; gives new ids to duplicates among
@@ -21,6 +22,15 @@ Usage:
               without `from`) to the full form `{from: <this note's title>, type, to}`
               (RFC 0002 Q5). Dry run unless --apply. The short form stays readable; the full
               form is what every tool understands.
+
+--lite        The smallest upgrade (#33): what the checker's lite profile needs, nothing else.
+              Dry run unless --apply. A note without frontmatter gets one with `title` (its
+              file name), `id` and `rev`; a note without `id` gets a ULID right after `title`;
+              a note without `rev` gets one at the end of its frontmatter. Keys are never
+              reordered or rewritten, the body is never touched (byte for byte, line endings
+              included), except a byte order mark before the frontmatter, which is removed:
+              the checker cannot see a frontmatter behind it. Invalid or duplicate ids are
+              listed for a person. Then reports the verdict of `audit_reference.py --profile=lite`.
 
 --dry-run     Show what would change without writing any files.
 --git-dates   Use `git log --format=%aI -1 -- <file>` for the `updated` date.
@@ -887,6 +897,97 @@ def migrate_to_2(vault: Path, apply: bool) -> int:
     return 0
 
 
+def _note_files(vault: Path, checker) -> list[tuple[Path, str]]:
+    """(path, rel) of the notes: outside EXCLUDED_DIRS and the payload folders the meta note declares."""
+    files = []
+    for p in sorted(vault.rglob("*.md")):
+        parts = p.relative_to(vault).parts
+        if not any(part in EXCLUDED_DIRS for part in parts[:-1]):
+            files.append((p, "/".join(parts)))
+    payload: tuple[str, ...] = ()
+    for p, _rel in files:
+        if _is_meta(p, vault):
+            fm, _ = checker.parse_frontmatter(p.read_text(encoding="utf-8", errors="replace"))
+            if fm and "mosaix" in fm:
+                payload = tuple(str(x) for x in (fm.get("payload") or []))
+                break
+    return [(p, rel) for p, rel in files if not (payload and rel.startswith(payload))]
+
+
+def migrate_lite(vault: Path, apply: bool) -> int:
+    """`--lite`: frontmatter, `id` and `rev` where missing; nothing else changes (see the docstring)."""
+    checker = _load_checker()
+    ulid_re = re.compile(r"^[0-7][0-9A-HJKMNP-TV-Z]{25}$")
+    bom = "\ufeff"
+    changes: dict[str, list[str]] = {}
+    writes: dict[Path, bytes] = {}
+    ids: dict[str, list[str]] = {}
+    for p, rel in _note_files(vault, checker):
+        try:
+            text = p.read_bytes().decode("utf-8")
+        except (OSError, UnicodeDecodeError) as exc:
+            changes.setdefault(rel, []).append(f"! not read ({exc.__class__.__name__}): left as is")
+            continue
+        if text.startswith(bom):   # the checker reads `\ufeff---` as no frontmatter (E001)
+            text = text[1:]
+            changes.setdefault(rel, []).append("- byte order mark (the frontmatter must start the file)")
+            writes[p] = text.encode("utf-8")
+        lead = ""
+        nl = "\r\n" if "\r\n" in text else "\n"
+        raw, body, _ = _split_frontmatter(text)
+        if raw is None:
+            new_id = _ulid()
+            block = nl.join(["---", f"title: {_yaml_str(p.stem)}", f"id: {new_id}", f"rev: {_rev(text)}", "---", ""])
+            writes[p] = (lead + block + text).encode("utf-8")
+            changes.setdefault(rel, []).append(f"+ frontmatter (title, id: {new_id}, rev)")
+            continue
+        fm = checker.normalise(checker.parse_frontmatter(text)[0] or {})
+        superseded = str(fm.get("status", "")).lower() == "superseded"
+        lines = raw.split("\n")
+        nid = str(fm.get("id") or "").strip()
+        cr = "\r" if nl == "\r\n" else ""
+        if not nid:
+            nid = _ulid()
+            at = next((i + 1 for i, ln in enumerate(lines) if re.match(r"^(title|titolo):", ln)),
+                      1 if lines and lines[0] in ("", "\r") else 0)
+            lines.insert(at, f"id: {nid}{cr}")
+            changes.setdefault(rel, []).append(f"+ id: {nid}")
+        elif not ulid_re.match(nid):
+            changes.setdefault(rel, []).append(f"! id `{nid}` is not a ULID: replace it by hand (links may use it)")
+        if not superseded:
+            ids.setdefault(nid, []).append(rel)
+        if not fm.get("rev"):
+            last = len(lines) - 1 if lines and lines[-1] in ("", "\r") else len(lines)
+            lines.insert(last, f"rev: {_rev(body)}{cr}")
+            changes.setdefault(rel, []).append("+ rev")
+        new_raw = "\n".join(lines)
+        if new_raw != raw:
+            writes[p] = (lead + "---" + new_raw + "\n---" + body).encode("utf-8")
+    for nid, rels in ids.items():
+        if len(rels) > 1:
+            for rel in rels:
+                changes.setdefault(rel, []).append(f"! id {nid} also on {', '.join(r for r in rels if r != rel)}: "
+                                                   "give one of them a new id by hand (or --to 2.0)")
+    for rel in sorted(changes):
+        print(rel)
+        for c in changes[rel]:
+            print("  " + c)
+    if apply:
+        for p, data in writes.items():
+            p.write_bytes(data)
+    print()
+    print(f"{'Applied' if apply else '[DRY RUN] Would apply'}: {len(writes)} note(s) rewritten "
+          "(frontmatter only; bodies never touched).")
+    if apply:
+        r = checker.audit(vault, profile="lite")
+        print(f"Lite profile: {'CONFORMANT' if r['conformant'] else 'NOT CONFORMANT'} — "
+              f"{len(r['errors'])} error(s), {r['demoted']} more for full conformance "
+              f"(python audit_reference.py {vault} --profile=lite --verbose).")
+    else:
+        print("Run again with --apply to write.")
+    return 0
+
+
 def main(argv: list[str]) -> int:
     if len(argv) < 2 or argv[1] in ("-h", "--help"):
         print(__doc__)
@@ -896,6 +997,8 @@ def main(argv: list[str]) -> int:
     if "--relations" in argv:
         migrate_relations(vault, apply="--apply" in argv)
         return 0
+    if "--lite" in argv:
+        return migrate_lite(vault, apply="--apply" in argv)
     if "--to" in argv:
         to = argv[argv.index("--to") + 1] if argv.index("--to") + 1 < len(argv) else ""
         if not to.startswith("2"):

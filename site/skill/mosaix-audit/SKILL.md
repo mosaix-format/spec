@@ -69,6 +69,8 @@ Notices (info, never blocking): more than 12 `entities` on a non-MOC note (I001)
 
 **Version.** The checker validates against the version the vault declares (`mosaix:` in the meta note). For a vault on 1.x, missing or invalid `id` and undeclared relation types are warnings (W003, W004, W002) and the summary line says how many findings would be errors under 2.0. Run `--target=2.0` to see them as errors, and `python mosaix_migrate.py <vault> --to 2.0` for a dry run of the move.
 
+**Lite profile.** For a vault on its way to conformance, `--profile=lite` keeps as errors only a note without frontmatter, a missing, invalid or duplicate `id` and unresolved links; every other error is reported as a warning with its code. It is a checker profile, not a level of the specification: full conformance stays the target. `python mosaix_migrate.py <vault> --lite` is the matching upgrade (frontmatter, `id` and `rev` only; bodies untouched).
+
 `links` entries that are valid ULIDs are resolved **id-first**: the checker matches against other notes' `id` fields before trying filename. This lets notes be renamed without breaking references. A ULID in `links` that matches no note's `id` is an **error** (not a warning).
 
 ## 3. Manual audit checklist
