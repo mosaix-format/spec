@@ -81,6 +81,7 @@ mosaix entities <vault> --type company
 mosaix neighbours <vault> "Forno Vialetto" --via relations --type supplies
 mosaix index <vault> [--rebuild]                          # build/refresh .mosaix/index.sqlite
 mosaix search <vault> "valve price" --in 'type:decision'
+mosaix export <vault> ./bundle --okf             # one-way, lossy OKF v0.3 bundle
 mosaix sql <vault> "SELECT tag, count(*) FROM tags GROUP BY tag"
 ```
 
@@ -128,7 +129,8 @@ Tools: `read_note`, `search`, `list_notes`, `query`, `triples`, `entities`, `nei
 | `graph.py` | `VaultGraph`: orphans, broken_links, components |
 | `_yaml.py` | Minimal YAML parser (internal, extracted from audit_reference.py) |
 | `query/` | `Vault`: query model (`model.py`), filter semantics (`filter.py`), one-line syntax (`syntax.py`), SQLite/FTS5 index (`index.py`) |
-| `cli.py` | `mosaix check`, `query`, `triples`, `entities`, `index`, `sql`, `search` |
+| `cli.py` | `mosaix check`, `query`, `triples`, `entities`, `index`, `sql`, `search`, `export` |
+| `export_okf.py` | `mosaix export --okf`: one-way, lossy export as an Open Knowledge Format v0.3 bundle |
 
 ## License
 
