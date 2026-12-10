@@ -1,0 +1,282 @@
+{
+ "0": {
+  "set": "product",
+  "text_it": "accoppiamento dry disconnect in acciaio inox con attacco NPT femmina",
+  "text_en": "dry disconnect coupling in stainless steel with NPT female connection"
+ },
+ "1": {
+  "set": "product",
+  "text_it": "morsetto a griffa tipo B in ghisa malleabile",
+  "text_en": "type B claw clamp in malleable iron"
+ },
+ "2": {
+  "set": "product",
+  "text_it": "manichetta piatta per gasolio dalla nave alla piattaforma",
+  "text_en": "lay-flat hose for diesel from the vessel to the platform"
+ },
+ "3": {
+  "set": "product",
+  "text_it": "guaina di protezione a spirale in plastica nera contro l'abrasione",
+  "text_en": "black plastic spiral protective sleeve against abrasion"
+ },
+ "4": {
+  "set": "product",
+  "text_it": "tubo per fanghi e carburante a parete morbida per supply vessel",
+  "text_en": "soft wall hose for mud and fuel for supply vessels"
+ },
+ "5": {
+  "set": "product",
+  "text_it": "tappo antipolvere femmina in polipropilene per raccordi camlock",
+  "text_en": "polypropylene female dust cap for camlock fittings"
+ },
+ "6": {
+  "set": "product",
+  "text_it": "ghiera per tubi a 4 spirali interlock",
+  "text_en": "ferrule for 4-spiral interlock hoses"
+ },
+ "7": {
+  "set": "product",
+  "text_it": "gancio per sollevare la manichetta durante il bunkeraggio",
+  "text_en": "hook to lift the hose during bunkering"
+ },
+ "8": {
+  "set": "product",
+  "text_it": "tubo vapore con copertura rossa e treccia di acciaio",
+  "text_en": "steam hose with red cover and steel braid"
+ },
+ "9": {
+  "set": "product",
+  "text_it": "innesto rapido femmina SVK-1H filetto metrico",
+  "text_en": "SVK-1H female quick coupling metric thread"
+ },
+ "10": {
+  "set": "product",
+  "text_it": "flangia fissa in acciaio zincato con collare ASA 150",
+  "text_en": "plated steel fixed flange with collar ASA 150"
+ },
+ "11": {
+  "set": "product",
+  "text_it": "guaina tessile resistente alle alte temperature",
+  "text_en": "textile sleeve resistant to high temperatures"
+ },
+ "12": {
+  "set": "product",
+  "text_it": "tappo antipolvere in ottone",
+  "text_en": "brass dust cap"
+ },
+ "13": {
+  "set": "product",
+  "text_it": "flangia girevole lap joint in acciaio zincato",
+  "text_en": "plated steel lap joint swivel flange"
+ },
+ "14": {
+  "set": "product",
+  "text_it": "tubo vapore secondo ISO 6134 2A",
+  "text_en": "steam hose according to ISO 6134 2A"
+ },
+ "15": {
+  "set": "product",
+  "text_it": "attacco a griffa americano in inox con filetto NPT maschio",
+  "text_en": "American claw coupling in stainless steel with NPT male thread"
+ },
+ "16": {
+  "set": "product",
+  "text_it": "adattatore maschio a faccia piana ISO 16028",
+  "text_en": "flat face male adapter ISO 16028"
+ },
+ "17": {
+  "set": "product",
+  "text_it": "indirizzi degli uffici commerciali nel mondo",
+  "text_en": "addresses of sales offices worldwide"
+ },
+ "18": {
+  "set": "product",
+  "text_it": "tubo di drenaggio per tetti galleggianti dei serbatoi",
+  "text_en": "drain hose for floating tank roofs"
+ },
+ "19": {
+  "set": "product",
+  "text_it": "tubo aspirazione e mandata gasolio con spirale d'acciaio 20 bar",
+  "text_en": "fuel oil suction and delivery hose with steel helix 20 bar"
+ },
+ "20": {
+  "set": "product",
+  "text_it": "nipples combinati inox con codolo e collare",
+  "text_en": "stainless steel combination nipples with shank and collar"
+ },
+ "21": {
+  "set": "product",
+  "text_it": "adattatore camlock tipo A alluminio filetto BSPP femmina",
+  "text_en": "camlock type A adapter aluminium BSPP female thread"
+ },
+ "22": {
+  "set": "product",
+  "text_it": "guaina antifiamma certificata UL 1441",
+  "text_en": "flame-retardant sleeve certified UL 1441"
+ },
+ "23": {
+  "set": "product",
+  "text_it": "flangia girevole per tubo composito in inox",
+  "text_en": "swivel flange for composite hose in stainless steel"
+ },
+ "24": {
+  "set": "product",
+  "text_it": "raccordo dry disconnect in alluminio NPT femmina",
+  "text_en": "aluminium dry disconnect fitting NPT female"
+ },
+ "25": {
+  "set": "product",
+  "text_it": "attacco femmina camlock tipo D in ottone NPT",
+  "text_en": "camlock type D female coupler in brass NPT"
+ },
+ "26": {
+  "set": "product",
+  "text_it": "flangia girevole PN40 secondo EN 14423 inox",
+  "text_en": "PN40 swivel flange according to EN 14423 stainless steel"
+ },
+ "27": {
+  "set": "product",
+  "text_it": "giunto a tenuta sferica con collare di sicurezza in ghisa",
+  "text_en": "ground joint seal with safety collar in cast iron"
+ },
+ "28": {
+  "set": "product",
+  "text_it": "tubo frac aspirazione e mandata 27 bar",
+  "text_en": "frac suction and delivery hose 27 bar"
+ },
+ "29": {
+  "set": "product",
+  "text_it": "tubo a parete rigida per fango liquido rig supply",
+  "text_en": "hard wall hose for liquid mud rig supply"
+ },
+ "30": {
+  "set": "product",
+  "text_it": "raccordo hammer union figura 602 con dado",
+  "text_en": "hammer union fitting figure 602 with nut"
+ },
+ "31": {
+  "set": "product",
+  "text_it": "tubo idraulico rocktane vantor 4100",
+  "text_en": "hydraulic hose rocktane vantor 4100"
+ },
+ "32": {
+  "set": "product",
+  "text_it": "tubo waterblast ko45y",
+  "text_en": "waterblast hose ko45y"
+ },
+ "33": {
+  "set": "product",
+  "text_it": "pressione di esercizio del tubo per azoto heavy duty",
+  "text_en": "working pressure of the heavy duty nitrogen hose"
+ },
+ "34": {
+  "set": "product",
+  "text_it": "tubi per perforazione yefdrr 5000 psi API 7K",
+  "text_en": "yefdrr drilling hoses 5000 psi API 7K"
+ },
+ "35": {
+  "set": "product",
+  "text_it": "innesto a vite HDK parte fissa femmina",
+  "text_en": "HDK screw coupling fixed female part"
+ },
+ "36": {
+  "set": "product",
+  "text_it": "manicotto a vite poppet HDK maschio parte sciolta",
+  "text_en": "HDK poppet screw coupling male loose part"
+ },
+ "37": {
+  "set": "product",
+  "text_it": "garanzia limitata sui prodotti",
+  "text_en": "limited product warranty"
+ },
+ "38": {
+  "set": "product",
+  "text_it": "attacco femmina camlock tipo D inox BSPP",
+  "text_en": "camlock type D female coupler stainless steel BSPP"
+ },
+ "39": {
+  "set": "product",
+  "text_it": "tabella dei pesi del tubo 313GA",
+  "text_en": "weight table of the 313GA hose"
+ },
+ "40": {
+  "set": "overview",
+  "text_it": "panoramica dei tubi per vapore",
+  "text_en": "overview of steam hoses"
+ },
+ "41": {
+  "set": "overview",
+  "text_it": "quali raccordi camlock esistono",
+  "text_en": "which camlock fittings are available"
+ },
+ "42": {
+  "set": "overview",
+  "text_it": "gamma completa di tubi per fracking",
+  "text_en": "complete range of fracking hoses"
+ },
+ "43": {
+  "set": "overview",
+  "text_it": "alternative per la protezione esterna dei tubi",
+  "text_en": "options for external hose protection"
+ },
+ "44": {
+  "set": "overview",
+  "text_it": "tutti gli innesti rapidi a faccia piana",
+  "text_en": "all flat face quick couplings"
+ },
+ "45": {
+  "set": "overview",
+  "text_it": "quali tubi idraulici sono in catalogo",
+  "text_en": "which hydraulic hoses are in the catalogue"
+ },
+ "46": {
+  "set": "overview",
+  "text_it": "elenco dei giunti girevoli",
+  "text_en": "list of swivel joints"
+ },
+ "47": {
+  "set": "overview",
+  "text_it": "prodotti per il travaso di carburante in banchina",
+  "text_en": "products for fuel transfer at the dock"
+ },
+ "48": {
+  "set": "overview",
+  "text_it": "accessori per attacchi a griffa",
+  "text_en": "accessories for claw couplings"
+ },
+ "49": {
+  "set": "overview",
+  "text_it": "tutto il catalogo oil and gas",
+  "text_en": "the whole oil and gas catalogue"
+ },
+ "50": {
+  "set": "overview",
+  "text_it": "galleggianti per manichette",
+  "text_en": "hose floats"
+ },
+ "51": {
+  "set": "overview",
+  "text_it": "raccordi e ghiere per waterblast",
+  "text_en": "waterblast fittings and ferrules"
+ },
+ "52": {
+  "set": "overview",
+  "text_it": "tubi per la cementazione dei pozzi",
+  "text_en": "well cementing hoses"
+ },
+ "53": {
+  "set": "overview",
+  "text_it": "gamma di tubi per perforazione",
+  "text_en": "range of drilling hoses"
+ },
+ "54": {
+  "set": "overview",
+  "text_it": "giunti di sicurezza a rottura",
+  "text_en": "safety break-away couplings"
+ },
+ "55": {
+  "set": "overview",
+  "text_it": "tubi ombelicali",
+  "text_en": "umbilical hoses"
+ }
+}

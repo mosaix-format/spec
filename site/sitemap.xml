@@ -101,6 +101,16 @@
     <priority>0.5</priority>
   </url>
   <url>
+    <loc>https://mosaixformat.org/retrieval-inside-a-vault.html</loc>
+    <lastmod>2026-12-10</lastmod>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://mosaixformat.org/retrieval-inside-a-vault.it.html</loc>
+    <lastmod>2026-12-10</lastmod>
+    <priority>0.5</priority>
+  </url>
+  <url>
     <loc>https://mosaixformat.org/mosaix-vs-rag-benchmark.html</loc>
     <lastmod>2026-12-08</lastmod>
     <priority>0.8</priority>

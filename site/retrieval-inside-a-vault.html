@@ -1,0 +1,175 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Finding the right note in a 3,291-note vault — Mosaix Format</title>
+<meta name="description" content="A retrieval test inside a real Mosaix vault: the right note in the top 3 for 95% of product questions and 62% of overview questions; most of the gain over plain embeddings comes from the vault's links.">
+<link rel="canonical" href="https://mosaixformat.org/retrieval-inside-a-vault.html">
+<link rel="alternate" hreflang="en" href="https://mosaixformat.org/retrieval-inside-a-vault.html">
+<link rel="alternate" hreflang="it" href="https://mosaixformat.org/retrieval-inside-a-vault.it.html">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="stylesheet" href="fonts/plex.css">
+<style>
+  :root{--paper:#efeae0;--paper2:#e4ded1;--ink:#14130f;--ink2:#4a4741;--ink3:#615c53;--line:#d2cbbb;--gold:#c9a227;--red:#9b3b2a;--green:#2a7d3f;
+    --sans:"IBM Plex Sans",system-ui,sans-serif;--serif:"IBM Plex Serif",Georgia,serif;--mono:"IBM Plex Mono",Menlo,monospace;--w:1160px}
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth;scroll-padding-top:80px}
+  body{margin:0;background:var(--paper);color:var(--ink);font:16.5px/1.65 var(--serif);-webkit-font-smoothing:antialiased}
+  a{color:inherit;text-decoration:none}
+  .wrap{max-width:var(--w);margin:0 auto;padding:0 24px}
+  nav.top{display:flex;align-items:center;justify-content:space-between;padding:20px 0;font:14px var(--sans);gap:12px;border-bottom:1px solid var(--line)}
+  nav.top .brand{display:flex;align-items:center;gap:12px;font-weight:600;font-size:18px}
+  nav.top .brand svg{width:28px;height:28px}
+  nav.top ul{list-style:none;display:flex;gap:22px;margin:0;padding:0}
+  nav.top ul a{color:var(--ink2)}nav.top ul a.on{color:var(--ink);border-bottom:1px solid var(--ink)}
+  nav.top .ver{font:12px var(--mono);color:var(--ink3);border:1px solid var(--line);padding:3px 8px;white-space:nowrap}
+
+  .doc{max-width:720px;margin:0 auto;padding:48px 0 120px}
+  .doc h1{font:600 42px/1.1 var(--sans);letter-spacing:-.03em;margin:0 0 10px}
+  .doc .meta{font:12.5px var(--mono);color:var(--ink3);margin-bottom:8px}
+  .doc .lede{font-size:19px;color:var(--ink2);margin:0 0 44px;padding-left:16px;border-left:3px solid var(--gold)}
+  .doc h2{font:600 26px/1.2 var(--sans);letter-spacing:-.02em;margin:60px 0 14px;padding-top:22px;border-top:1px solid var(--ink)}
+  .doc h3{font:600 17.5px var(--sans);margin:34px 0 8px}
+  .doc p{margin:0 0 16px}
+  .doc code{font:.88em var(--mono);background:var(--paper2);padding:1px 5px}
+  .doc table{border-collapse:collapse;width:100%;font:14px/1.5 var(--sans);margin:12px 0 24px}
+  .doc th{text-align:left;font:12px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--ink3);padding:8px 12px 8px 0;border-bottom:1px solid var(--ink);vertical-align:bottom}
+  .doc td{padding:10px 12px 10px 0;border-bottom:1px solid var(--line);vertical-align:top}
+  .doc td:first-child{font:500 13px var(--mono);white-space:nowrap}
+  .note{padding:14px 18px;border-left:3px solid var(--gold);background:transparent;margin:0 0 20px;font-size:15px}
+  .note b{font-family:var(--sans)}
+  footer{border-top:1px solid var(--line);padding:30px 0 48px;font:13px var(--sans);color:var(--ink3);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px}
+  footer .fb{display:flex;align-items:center;gap:10px}footer svg{width:20px;height:20px;color:var(--ink)}
+  footer a{text-decoration:underline}
+  @media (max-width:900px){.doc h1{font-size:34px}nav.top ul{display:none}}
+  .kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:0 0 28px}
+  .kpi{border:1px solid var(--line);padding:16px 18px;background:var(--paper2)}
+  .kpi .n{font:600 40px/1 var(--sans);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+  .kpi .n.good{color:var(--green)}.kpi .n.bad{color:var(--red)}
+  .kpi .l{font:13.5px/1.4 var(--sans);color:var(--ink2);margin-top:8px}
+  .kpi .l b{color:var(--ink)}
+  .short{border-left:3px solid var(--ink);padding:4px 0 4px 18px;margin:0 0 44px}
+  .short p{font:600 13px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--ink3);margin:0 0 8px}
+  .short ol{margin:0;padding-left:20px;font-size:16px}.short li{margin:0 0 6px}
+  .fig{margin:18px 0 30px;font-family:var(--sans)}
+  .fig .ttl{font:600 15px var(--sans);margin:0 0 4px}
+  .fig .sub{font:13px var(--sans);color:var(--ink3);margin:0 0 14px}
+  .bars{display:grid;grid-template-columns:150px 1fr 92px;gap:8px 12px;align-items:center;font-size:13.5px}
+  .bars .k{font:500 12.5px var(--mono);white-space:nowrap}
+  .bars .track{height:22px;background:var(--paper2);display:flex;overflow:hidden}
+  .bars .track i{display:block;height:100%}
+  .bars .v{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+  .bars .hl .k,.bars .hl.v{font-weight:700}
+  .g{background:var(--green)}.r{background:var(--red)}.y{background:var(--gold)}.gr{background:#a59f92}.ink{background:var(--ink)}
+  .legend{display:flex;flex-wrap:wrap;gap:16px;font:12.5px var(--sans);color:var(--ink3);margin:10px 0 0}
+  .legend i{display:inline-block;width:10px;height:10px;margin-right:6px;vertical-align:-1px}
+  .bars.wide{grid-template-columns:190px 1fr 92px}
+  @media (max-width:640px){.kpis{grid-template-columns:1fr}.bars,.bars.wide{grid-template-columns:96px 1fr 78px;font-size:12px}.bars .k{font-size:11px;white-space:normal}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav class="top">
+  <a class="brand" href="index.html" aria-label="Mosaix home"><svg viewBox="0 0 100 100" aria-hidden="true"><g fill="currentColor"><polygon transform="translate(31 31) rotate(41)" points="-15,-13 13,-15 15,13 -13,15"/><polygon transform="translate(69 30) rotate(47)" points="-12,-13 13,-12 12,13 -13,12"/><polygon transform="translate(30 69) rotate(44)" points="-13,-12 12,-13 13,12 -12,13"/></g><polygon transform="translate(70 70) rotate(49)" points="-14,-14 14,-13 13,14 -14,13" fill="none" stroke="currentColor" stroke-width="4"/></svg>mosaix</a>
+  <ul><li><a href="index.html">Format</a></li><li><a href="spec.html">Specification</a></li><li><a class="on" href="articles.html">Articles</a></li><li><a href="https://github.com/mosaix-format/spec">GitHub &#x2197;</a></li></ul>
+  <span class="ver">v2.1 · 2026-12-08</span>
+</nav>
+
+<article class="doc">
+  <p class="meta">2026-12-10 · benchmark</p>
+  <h1>Finding the right note in a 3,291-note vault</h1>
+  <p style="font:13px var(--sans);color:var(--ink3);margin-bottom:16px"><a href="retrieval-inside-a-vault.it.html" style="text-decoration:underline">Versione italiana</a></p>
+  <p class="lede">Search inside a real Mosaix vault of 3,291 notes put a note that answers the question among the first three results for 38 of 40 product questions and 10 of 16 overview questions. Plain embeddings on the same notes got 34 and 9; keywords alone trailed both.</p>
+  <div class="kpis" aria-label="Key results">
+    <div class="kpi"><div class="n good">95%</div><div class="l">of <b>product questions</b> with an answering note in the top 3 (38 of 40).</div></div>
+    <div class="kpi"><div class="n">62%</div><div class="l">of <b>overview questions</b> (10 of 16): the answer is a chapter, and that is still the weak spot.</div></div>
+    <div class="kpi"><div class="n">+3</div><div class="l">product questions gained over <b>plain embeddings</b> by the vault's links (parent, children, dossier), at no extra cost.</div></div>
+    <div class="kpi"><div class="n bad">68%</div><div class="l">for <b>BM25 alone</b> on product questions, against 82% for the full ranking, on the same hand-written targets.</div></div>
+  </div>
+  <div class="short">
+    <p>In short</p>
+    <ol>
+      <li>The metadata Mosaix asks for (summary, keywords, entities) makes a good search card: one vector per note.</li>
+      <li>The links between notes do the rest: structure adds more than any keyword rule.</li>
+      <li>Overview questions, answered by a chapter, are where search still fails.</li>
+    </ol>
+  </div>
+
+  <h2 id="question">The question</h2>
+  <p>A vault is only useful if an agent can find the note it needs. In a vault built from an ERP and a catalogue, most notes are items, families and catalogue pages, in English technical language, and people ask in Italian, rarely with the words of the title.</p>
+  <p>We wanted to know how often search puts an answering note in the first three results, and how much of that comes from what the format defines (a summary, keywords, entities and links on every note) rather than from the words of the note.</p>
+
+  <h2 id="setup">How we measured</h2>
+  <p><b>Vault.</b> A real Mosaix vault of 3,291 notes, the same product range as the <a href="mosaix-vs-rag-benchmark.html" style="text-decoration:underline">Mosaix vs RAG benchmark</a>, frozen on 2026-10-03 so that every variant is measured on the same notes. Each note gets a search card from its frontmatter: title, summary, keywords and entity names.</p>
+  <p><b>Questions.</b> 56 in Italian, frozen before any run: 40 product questions (one item or family answers) and 16 overview questions (a chapter or index answers). Each was graded against a pool of candidate notes: 2 answers, 1 related, 0 not. Hand targets written with the questions give a second yardstick that needs no pool.</p>
+  <p><b>Four rankings</b> of the same 3,288 cards, same question text, <code>text-embedding-3-large</code>, exact scan:</p>
+  <ul>
+    <li><b>bm25</b>: keywords only.</li>
+    <li><b>embeddings</b>: similarity between the question and each card, nothing else.</li>
+    <li><b>embeddings + structure</b>: plus 0.3 times the best score among the note's neighbours, the notes it links to or that link to it.</li>
+    <li><b>mosaix</b>: the full ranking of the vault MCP server we build on Mosaix: structure, plus a code rule for the 4 questions that contain an article code, and variants listed under their family.</li>
+  </ul>
+  <p>No model was called to rank and no re-ranker was used. The numbers were recomputed on 2026-12-10 from the frozen vectors at no cost, and match the reference run of October.</p>
+
+  <h2 id="results">Results</h2>
+  <div class="fig">
+    <p class="ttl">Product questions: answering note in the top 3</p>
+    <p class="sub">40 questions, relevance labels. BM25 is a lower bound: many of its results were never labelled.</p>
+    <div class="bars wide">
+    <span class="k">bm25</span><span class="track" role="img" aria-label="bm25: ≥ 72%"><i class="gr" style="width:72%"></i></span><span class="v">≥ 72%</span>
+    <span class="k">embeddings</span><span class="track" role="img" aria-label="embeddings: 85%"><i class="gr" style="width:85%"></i></span><span class="v">85%</span>
+    <span class="k">emb. + structure</span><span class="track" role="img" aria-label="emb. + structure: 92%"><i class="gr" style="width:92%"></i></span><span class="v">92%</span>
+    <span class="k hl">mosaix</span><span class="track" role="img" aria-label="mosaix: 95%"><i class="g" style="width:95%"></i></span><span class="v hl">95%</span>
+    </div>
+  </div>
+  <div class="fig">
+    <p class="ttl">Overview questions: answering note in the top 3</p>
+    <p class="sub">16 questions, relevance labels.</p>
+    <div class="bars wide">
+    <span class="k">bm25</span><span class="track" role="img" aria-label="bm25: ≥ 38%"><i class="gr" style="width:38%"></i></span><span class="v">≥ 38%</span>
+    <span class="k">embeddings</span><span class="track" role="img" aria-label="embeddings: 56%"><i class="gr" style="width:56%"></i></span><span class="v">56%</span>
+    <span class="k">emb. + structure</span><span class="track" role="img" aria-label="emb. + structure: 62%"><i class="gr" style="width:62%"></i></span><span class="v">62%</span>
+    <span class="k hl">mosaix</span><span class="track" role="img" aria-label="mosaix: 62%"><i class="g" style="width:62%"></i></span><span class="v hl">62%</span>
+    </div>
+  </div>
+  <div style="overflow-x:auto">
+  <table>
+    <tr><th>Method</th><th>Product, labels</th><th>Overview, labels</th><th>Product, targets</th><th>Overview, targets</th></tr>
+    <tr><td>bm25</td><td>≥ 72%</td><td>≥ 38%</td><td>68%</td><td>25%</td></tr>
+    <tr><td>embeddings</td><td>85%</td><td>56%</td><td>72%</td><td>50%</td></tr>
+    <tr><td>emb. + structure</td><td>92%</td><td>62%</td><td>82%</td><td>62%</td></tr>
+    <tr><td>mosaix</td><td><b>95%</b></td><td><b>62%</b></td><td>82%</td><td>62%</td></tr>
+  </table>
+  </div>
+  <p>95% Wilson intervals: product 95% [83–99], overview 62% [39–82]. With 40 and 16 questions, one question moves the product figure by 2.5 points and the overview figure by 6.</p>
+
+  <h3>What the links add</h3>
+  <p>The search card is already Mosaix metadata, and on its own it beats keywords on both sets. The links between notes add three product questions and one overview question on the labels (four and two on the targets), because a family that matches the question pulls up the note that actually answers it, and a chapter pulls up its items. The code rule and the variant grouping add one more product question.</p>
+
+  <h3>Where it fails</h3>
+  <p>Overview questions: the full ranking misses 6 of 16, and plain embeddings miss 5 of the same. The answer is a chapter (all flat-face couplings, the whole range of drilling hoses), and its own card is thin; item rows or a neighbouring family take the first places. Chapters that describe what they gather are the next step, measured on the same vault.</p>
+
+  <h3>On the figures quoted before</h3>
+  <p>An earlier note of the project compared 95% with 48% for BM25 and 60% for embeddings. Those two came from an earlier build of the vault, product questions only, scored on hand targets, with another embedding model on text chunks. On the same vault and the same yardstick the comparison is 68% (BM25), 72% (embeddings) and 82% (full ranking) on product questions.</p>
+
+  <h2 id="limits">What this does not show</h2>
+  <ul>
+    <li>One domain, one vault, Italian questions on English notes. 56 questions: the intervals are wide.</li>
+    <li>Questions written by the people who built the product, not by its users.</li>
+    <li>Labels graded by an LLM on a pooled set of candidates, with no second annotator and no agreement measure.</li>
+    <li>Retrieval inside a vault. Every method searches the same Mosaix vault; this does not compare a vault with a RAG store on raw documents (that is the <a href="mosaix-vs-rag-benchmark.html" style="text-decoration:underline">other benchmark</a>).</li>
+    <li>The ranking's weights and rules were chosen on these questions: the numbers are in-sample.</li>
+  </ul>
+
+  <div class="note"><b>Reproduce it.</b> Protocol, scripts, aggregate results and the anonymised questions are in <a href="https://github.com/mosaix-format/spec/tree/main/bench/retrieval" style="text-decoration:underline">bench/retrieval</a>. The vault and the labels are real company data and stay private; the questions passed the same anonymisation and leak check as the RAG benchmark's corpus.</div>
+
+</article>
+
+<footer>
+  <span class="fb"><svg viewBox="0 0 100 100" aria-hidden="true"><g fill="currentColor"><polygon transform="translate(31 31) rotate(41)" points="-15,-13 13,-15 15,13 -13,15"/><polygon transform="translate(69 30) rotate(47)" points="-12,-13 13,-12 12,13 -13,12"/><polygon transform="translate(30 69) rotate(44)" points="-13,-12 12,-13 13,12 -12,13"/></g><polygon transform="translate(70 70) rotate(49)" points="-14,-14 14,-13 13,14 -14,13" fill="none" stroke="currentColor" stroke-width="4"/></svg>Mosaix Format v2.1 · CC BY-SA 4.0 · © 2026 Andrea Fiorino · mosaixformat.org</span>
+  <span><a href="index.html">Format</a> · <a href="CHANGELOG.md">Changelog</a> · <a href="LICENSE.md">License</a> · <a href="https://github.com/mosaix-format/spec">GitHub</a></span>
+</footer>
+</div>
+</body>
+</html>
