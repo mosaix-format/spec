@@ -10,6 +10,23 @@ from pathlib import Path
 
 from .safe_io import ConflictError, Transaction, VaultLock, atomic_write, file_version, recover, version_of
 
+
+def _reference_checker():
+    """The reference checker lives once, in the `mosaix-format` library (`mosaix._audit`, generated
+    from audit_reference.py by scripts/sync_checker.py). Installed package first; from a clone of
+    the repository, the sibling `mosaix-py/src`."""
+    try:
+        from mosaix import _audit
+        return _audit
+    except ImportError:
+        import sys
+        src = Path(__file__).resolve().parent.parent / "mosaix-py" / "src"
+        if (src / "mosaix" / "_audit.py").is_file():
+            sys.path.insert(0, str(src))
+            from mosaix import _audit
+            return _audit
+    raise RuntimeError("The check tool needs the mosaix-format library: pip install 'mosaix-format>=2.1'")
+
 # ── Search mode ────────────────────────────────────────────────────────────────
 # SEARCH_MODE env var: "reference" (default) = original substring count,
 # "fusion" = BM25-like scoring on body + metadata field weighting.
@@ -942,10 +959,10 @@ class VaultIndex:
         }
 
     def check(self, path: str | None = None, target: str | None = None) -> dict:
-        """Run the §10 conformance check with the reference checker (`_audit.py`, a copy of
-        audit_reference.py): same codes and verdict, 1.x/2.0 by the version the vault declares
-        (or `target`). With `path`, only that note's findings (vault-level ones are left out)."""
-        from . import _audit
+        """Run the §10 conformance check with the reference checker (the library's `mosaix._audit`,
+        generated from audit_reference.py): same codes and verdict, 1.x/2.0 by the version the vault
+        declares (or `target`). With `path`, only that note's findings (vault-level ones are left out)."""
+        _audit = _reference_checker()
         target_rel: str | None = None
         if path:
             try:
