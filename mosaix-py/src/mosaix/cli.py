@@ -8,6 +8,7 @@
     mosaix index <vault> [--rebuild]
     mosaix sql <vault> "SELECT …" [--json]
     mosaix search <vault> TEXT [--in QUERY] [--limit N] [--json]
+    mosaix export <vault> OUT --okf [--no-superseded]
     mosaix mcp [vault] [--writable] [--index] [--allow-sql] [--verbose]
 """
 from __future__ import annotations
@@ -87,6 +88,13 @@ def main() -> None:
     se.add_argument("--fields", default="")
     se.add_argument("--json", action="store_true")
 
+    ex = sub.add_parser("export", help="Write a one-way, lossy copy of the vault in another format")
+    ex.add_argument("vault", type=Path)
+    ex.add_argument("out", type=Path, help="a new or empty directory, outside the vault")
+    ex.add_argument("--okf", action="store_true", required=True,
+                    help="as an Open Knowledge Format v0.3 bundle (the only format for now)")
+    ex.add_argument("--no-superseded", action="store_true", help="leave out retired notes (R7)")
+
     mc = sub.add_parser("mcp", help="Start the reference MCP server on stdio (read-only unless --writable)")
     mc.add_argument("vault", nargs="?", default=None,
                     help="Vault to load (optional: the switch_vault tool loads one at runtime)")
@@ -99,6 +107,8 @@ def main() -> None:
     if args.command == "mcp":
         _mcp(args)
         return
+    if args.command == "export":
+        sys.exit(_export(args))
     if args.command is None:
         parser.print_help()
         sys.exit(0)
@@ -170,6 +180,23 @@ def _table(rows: list[dict]) -> str:
     width = [min(60, max(len(c), *(len(row[i]) for row in cells))) for i, c in enumerate(cols)]
     fmt = lambda vals: "  ".join(v[:w].ljust(w) for v, w in zip(vals, width)).rstrip()
     return "\n".join([fmt(cols), fmt(["-" * w for w in width])] + [fmt(r) for r in cells])
+
+
+def _export(args) -> int:
+    from .export_okf import export_okf
+    try:
+        rep = export_okf(args.vault, args.out, include_superseded=not args.no_superseded)
+    except ValueError as exc:
+        print(f"mosaix export: {exc}", file=sys.stderr)
+        return 2
+    print(f"OKF bundle: {rep.out}")
+    print(f"  {rep.concepts} concept(s), {rep.links} link(s), {rep.assets} asset(s), {rep.indexes} index.md")
+    if rep.renamed:
+        print(f"  renamed (reserved in OKF): " + ", ".join(f"{a} -> {b}" for a, b in rep.renamed))
+    if rep.unresolved:
+        print(f"  {len(rep.unresolved)} wikilink(s) resolve to nothing: written as plain text")
+    print("One-way and lossy: the vault stays the source of truth.")
+    return 0
 
 
 def _query_commands(args) -> int:

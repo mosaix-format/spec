@@ -82,7 +82,7 @@ Two nearby projects also keep knowledge for agents in Markdown files. They make 
 | Contradictions | no dedicated mechanism | no dedicated mechanism documented | recorded in the open-questions ledger, never silently resolved (R6) |
 | Composed documents | no | no | `document` notes and rule-based dossiers (§6.1) |
 
-Mosaix is not a layer on top of OKF: the identity model (path vs `id`), the link syntax and the tolerance of broken links are deliberately different. A one-way `mosaix export --okf`, to publish a vault as an OKF bundle, is a possible future addition. Facts about OKF and Basic Memory are taken from their own documentation as of December 2026; corrections are welcome.
+Mosaix is not a layer on top of OKF: the identity model (path vs `id`), the link syntax and the tolerance of broken links are deliberately different. To hand a vault to OKF tools, `mosaix export <vault> <out> --okf` writes an OKF v0.3 bundle: wikilinks become relative Markdown links, `summary` becomes `description`, `status` is mapped (sourced → stable, to-confirm → draft, superseded → deprecated, with `superseded_by`), `id`, entities and relations are kept as `x-mosaix-*` keys, and every folder gets an `index.md`. The export is **one-way and lossy**: typed relations become extension keys that OKF tools ignore, a wikilink to a missing note becomes plain text, and nothing reads the bundle back into a vault. Facts about OKF and Basic Memory are taken from their own documentation as of December 2026; corrections are welcome.
 
 ## Quickstart
 
