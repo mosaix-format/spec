@@ -1,0 +1,175 @@
+﻿<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trovare la nota giusta in un vault di 3.291 note — Mosaix Format</title>
+<meta name="description" content="Un test di ricerca dentro un vault Mosaix reale: la nota giusta fra le prime 3 per il 95% delle domande di prodotto e il 62% delle panoramiche; quasi tutto il guadagno sugli embedding semplici viene dai legami del vault.">
+<link rel="canonical" href="https://mosaixformat.org/retrieval-inside-a-vault.it.html">
+<link rel="alternate" hreflang="en" href="https://mosaixformat.org/retrieval-inside-a-vault.html">
+<link rel="alternate" hreflang="it" href="https://mosaixformat.org/retrieval-inside-a-vault.it.html">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="stylesheet" href="fonts/plex.css">
+<style>
+  :root{--paper:#efeae0;--paper2:#e4ded1;--ink:#14130f;--ink2:#4a4741;--ink3:#615c53;--line:#d2cbbb;--gold:#c9a227;--red:#9b3b2a;--green:#2a7d3f;
+    --sans:"IBM Plex Sans",system-ui,sans-serif;--serif:"IBM Plex Serif",Georgia,serif;--mono:"IBM Plex Mono",Menlo,monospace;--w:1160px}
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth;scroll-padding-top:80px}
+  body{margin:0;background:var(--paper);color:var(--ink);font:16.5px/1.65 var(--serif);-webkit-font-smoothing:antialiased}
+  a{color:inherit;text-decoration:none}
+  .wrap{max-width:var(--w);margin:0 auto;padding:0 24px}
+  nav.top{display:flex;align-items:center;justify-content:space-between;padding:20px 0;font:14px var(--sans);gap:12px;border-bottom:1px solid var(--line)}
+  nav.top .brand{display:flex;align-items:center;gap:12px;font-weight:600;font-size:18px}
+  nav.top .brand svg{width:28px;height:28px}
+  nav.top ul{list-style:none;display:flex;gap:22px;margin:0;padding:0}
+  nav.top ul a{color:var(--ink2)}nav.top ul a.on{color:var(--ink);border-bottom:1px solid var(--ink)}
+  nav.top .ver{font:12px var(--mono);color:var(--ink3);border:1px solid var(--line);padding:3px 8px;white-space:nowrap}
+
+  .doc{max-width:720px;margin:0 auto;padding:48px 0 120px}
+  .doc h1{font:600 42px/1.1 var(--sans);letter-spacing:-.03em;margin:0 0 10px}
+  .doc .meta{font:12.5px var(--mono);color:var(--ink3);margin-bottom:8px}
+  .doc .lede{font-size:19px;color:var(--ink2);margin:0 0 44px;padding-left:16px;border-left:3px solid var(--gold)}
+  .doc h2{font:600 26px/1.2 var(--sans);letter-spacing:-.02em;margin:60px 0 14px;padding-top:22px;border-top:1px solid var(--ink)}
+  .doc h3{font:600 17.5px var(--sans);margin:34px 0 8px}
+  .doc p{margin:0 0 16px}
+  .doc code{font:.88em var(--mono);background:var(--paper2);padding:1px 5px}
+  .doc table{border-collapse:collapse;width:100%;font:14px/1.5 var(--sans);margin:12px 0 24px}
+  .doc th{text-align:left;font:12px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--ink3);padding:8px 12px 8px 0;border-bottom:1px solid var(--ink);vertical-align:bottom}
+  .doc td{padding:10px 12px 10px 0;border-bottom:1px solid var(--line);vertical-align:top}
+  .doc td:first-child{font:500 13px var(--mono);white-space:nowrap}
+  .note{padding:14px 18px;border-left:3px solid var(--gold);background:transparent;margin:0 0 20px;font-size:15px}
+  .note b{font-family:var(--sans)}
+  footer{border-top:1px solid var(--line);padding:30px 0 48px;font:13px var(--sans);color:var(--ink3);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px}
+  footer .fb{display:flex;align-items:center;gap:10px}footer svg{width:20px;height:20px;color:var(--ink)}
+  footer a{text-decoration:underline}
+  @media (max-width:900px){.doc h1{font-size:34px}nav.top ul{display:none}}
+  .kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:0 0 28px}
+  .kpi{border:1px solid var(--line);padding:16px 18px;background:var(--paper2)}
+  .kpi .n{font:600 40px/1 var(--sans);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+  .kpi .n.good{color:var(--green)}.kpi .n.bad{color:var(--red)}
+  .kpi .l{font:13.5px/1.4 var(--sans);color:var(--ink2);margin-top:8px}
+  .kpi .l b{color:var(--ink)}
+  .short{border-left:3px solid var(--ink);padding:4px 0 4px 18px;margin:0 0 44px}
+  .short p{font:600 13px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--ink3);margin:0 0 8px}
+  .short ol{margin:0;padding-left:20px;font-size:16px}.short li{margin:0 0 6px}
+  .fig{margin:18px 0 30px;font-family:var(--sans)}
+  .fig .ttl{font:600 15px var(--sans);margin:0 0 4px}
+  .fig .sub{font:13px var(--sans);color:var(--ink3);margin:0 0 14px}
+  .bars{display:grid;grid-template-columns:150px 1fr 92px;gap:8px 12px;align-items:center;font-size:13.5px}
+  .bars .k{font:500 12.5px var(--mono);white-space:nowrap}
+  .bars .track{height:22px;background:var(--paper2);display:flex;overflow:hidden}
+  .bars .track i{display:block;height:100%}
+  .bars .v{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+  .bars .hl .k,.bars .hl.v{font-weight:700}
+  .g{background:var(--green)}.r{background:var(--red)}.y{background:var(--gold)}.gr{background:#a59f92}.ink{background:var(--ink)}
+  .legend{display:flex;flex-wrap:wrap;gap:16px;font:12.5px var(--sans);color:var(--ink3);margin:10px 0 0}
+  .legend i{display:inline-block;width:10px;height:10px;margin-right:6px;vertical-align:-1px}
+  .bars.wide{grid-template-columns:190px 1fr 92px}
+  @media (max-width:640px){.kpis{grid-template-columns:1fr}.bars,.bars.wide{grid-template-columns:96px 1fr 78px;font-size:12px}.bars .k{font-size:11px;white-space:normal}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav class="top">
+  <a class="brand" href="index.html" aria-label="Mosaix home"><svg viewBox="0 0 100 100" aria-hidden="true"><g fill="currentColor"><polygon transform="translate(31 31) rotate(41)" points="-15,-13 13,-15 15,13 -13,15"/><polygon transform="translate(69 30) rotate(47)" points="-12,-13 13,-12 12,13 -13,12"/><polygon transform="translate(30 69) rotate(44)" points="-13,-12 12,-13 13,12 -12,13"/></g><polygon transform="translate(70 70) rotate(49)" points="-14,-14 14,-13 13,14 -14,13" fill="none" stroke="currentColor" stroke-width="4"/></svg>mosaix</a>
+  <ul><li><a href="index.html">Formato</a></li><li><a href="spec.html">Specifica</a></li><li><a class="on" href="articles.it.html">Articoli</a></li><li><a href="https://github.com/mosaix-format/spec">GitHub &#x2197;</a></li></ul>
+  <span class="ver">v2.1 · 2026-12-08</span>
+</nav>
+
+<article class="doc">
+  <p class="meta">2026-12-10 · benchmark</p>
+  <h1>Trovare la nota giusta in un vault di 3.291 note</h1>
+  <p style="font:13px var(--sans);color:var(--ink3);margin-bottom:16px"><a href="retrieval-inside-a-vault.html" style="text-decoration:underline">English version</a></p>
+  <p class="lede">La ricerca dentro un vault Mosaix reale di 3.291 note ha messo fra i primi tre risultati una nota che risponde per 38 domande di prodotto su 40 e per 10 panoramiche su 16. Gli embedding semplici sulle stesse note si fermano a 34 e 9; le sole parole chiave restano indietro su entrambi.</p>
+  <div class="kpis" aria-label="Risultati principali">
+    <div class="kpi"><div class="n good">95%</div><div class="l">delle <b>domande di prodotto</b> con una nota che risponde fra le prime 3 (38 su 40).</div></div>
+    <div class="kpi"><div class="n">62%</div><div class="l">delle <b>domande panoramiche</b> (10 su 16): la risposta &egrave; un capitolo, ed &egrave; ancora il punto debole.</div></div>
+    <div class="kpi"><div class="n">+3</div><div class="l">domande di prodotto guadagnate sugli <b>embedding semplici</b> grazie ai legami del vault (madre, figlie, dossier), senza costi in pi&ugrave;.</div></div>
+    <div class="kpi"><div class="n bad">68%</div><div class="l">per il <b>solo BM25</b> sulle domande di prodotto, contro l'82% della classifica completa, sugli stessi bersagli scritti a mano.</div></div>
+  </div>
+  <div class="short">
+    <p>In breve</p>
+    <ol>
+      <li>I metadati che Mosaix chiede (riassunto, keyword, entit&agrave;) fanno una buona scheda di ricerca: un vettore per nota.</li>
+      <li>Il resto lo fanno i legami fra le note: la struttura aggiunge pi&ugrave; di qualunque regola sulle parole.</li>
+      <li>Le domande panoramiche, a cui risponde un capitolo, sono dove la ricerca sbaglia ancora.</li>
+    </ol>
+  </div>
+
+  <h2 id="question">La domanda</h2>
+  <p>Un vault serve solo se un agente trova la nota che gli serve. In un vault costruito da un ERP e da un catalogo la maggior parte delle note sono articoli, famiglie e pagine di catalogo, in inglese tecnico, e le persone chiedono in italiano, raramente con le parole del titolo.</p>
+  <p>Volevamo sapere quanto spesso la ricerca mette fra i primi tre risultati una nota che risponde, e quanto di questo viene da ci&ograve; che il formato definisce (riassunto, keyword, entit&agrave; e legami su ogni nota) e non dalle parole della nota.</p>
+
+  <h2 id="setup">Come abbiamo misurato</h2>
+  <p><b>Vault.</b> Un vault Mosaix reale di 3.291 note, la stessa gamma di prodotti del <a href="mosaix-vs-rag-benchmark.it.html" style="text-decoration:underline">benchmark Mosaix contro RAG</a>, congelato il 2026-10-03 perch&eacute; ogni variante si misuri sulle stesse note. Ogni nota ha una scheda di ricerca presa dal frontmatter: titolo, riassunto, keyword e nomi delle entit&agrave;.</p>
+  <p><b>Domande.</b> 56 in italiano, congelate prima di ogni prova: 40 di prodotto (risponde un articolo o una famiglia) e 16 panoramiche (risponde un capitolo o un indice). Ciascuna &egrave; giudicata su un insieme di note candidate: 2 risponde, 1 correlata, 0 no. I bersagli scritti a mano insieme alle domande danno un secondo metro, che non dipende dall'insieme giudicato.</p>
+  <p><b>Quattro classifiche</b> delle stesse 3.288 schede, stesso testo della domanda, <code>text-embedding-3-large</code>, scansione esatta:</p>
+  <ul>
+    <li><b>bm25</b>: solo parole chiave.</li>
+    <li><b>embeddings</b>: somiglianza fra la domanda e ogni scheda, nient'altro.</li>
+    <li><b>embeddings + struttura</b>: in pi&ugrave; 0,3 volte il miglior punteggio fra i vicini della nota, le note a cui rimanda o che rimandano a lei.</li>
+    <li><b>mosaix</b>: la classifica completa del server MCP che costruiamo su Mosaix: struttura, pi&ugrave; una regola dei codici per le 4 domande che contengono un codice articolo, e le varianti elencate sotto la loro famiglia.</li>
+  </ul>
+  <p>Nessun modello chiamato per ordinare, nessun riordino. I numeri sono stati ricalcolati il 2026-12-10 dai vettori congelati, a costo zero, e coincidono con la misura di riferimento di ottobre.</p>
+
+  <h2 id="results">Risultati</h2>
+  <div class="fig">
+    <p class="ttl">Domande di prodotto: nota che risponde fra le prime 3</p>
+    <p class="sub">40 domande, etichette di rilevanza. BM25 &egrave; un limite inferiore: molti suoi risultati non sono mai stati giudicati.</p>
+    <div class="bars wide">
+    <span class="k">bm25</span><span class="track" role="img" aria-label="bm25: ≥ 72%"><i class="gr" style="width:72%"></i></span><span class="v">≥ 72%</span>
+    <span class="k">embeddings</span><span class="track" role="img" aria-label="embeddings: 85%"><i class="gr" style="width:85%"></i></span><span class="v">85%</span>
+    <span class="k">emb. + struttura</span><span class="track" role="img" aria-label="emb. + struttura: 92%"><i class="gr" style="width:92%"></i></span><span class="v">92%</span>
+    <span class="k hl">mosaix</span><span class="track" role="img" aria-label="mosaix: 95%"><i class="g" style="width:95%"></i></span><span class="v hl">95%</span>
+    </div>
+  </div>
+  <div class="fig">
+    <p class="ttl">Domande panoramiche: nota che risponde fra le prime 3</p>
+    <p class="sub">16 domande, etichette di rilevanza.</p>
+    <div class="bars wide">
+    <span class="k">bm25</span><span class="track" role="img" aria-label="bm25: ≥ 38%"><i class="gr" style="width:38%"></i></span><span class="v">≥ 38%</span>
+    <span class="k">embeddings</span><span class="track" role="img" aria-label="embeddings: 56%"><i class="gr" style="width:56%"></i></span><span class="v">56%</span>
+    <span class="k">emb. + struttura</span><span class="track" role="img" aria-label="emb. + struttura: 62%"><i class="gr" style="width:62%"></i></span><span class="v">62%</span>
+    <span class="k hl">mosaix</span><span class="track" role="img" aria-label="mosaix: 62%"><i class="g" style="width:62%"></i></span><span class="v hl">62%</span>
+    </div>
+  </div>
+  <div style="overflow-x:auto">
+  <table>
+    <tr><th>Metodo</th><th>Prodotto, etichette</th><th>Panoramica, etichette</th><th>Prodotto, bersagli</th><th>Panoramica, bersagli</th></tr>
+    <tr><td>bm25</td><td>≥ 72%</td><td>≥ 38%</td><td>68%</td><td>25%</td></tr>
+    <tr><td>embeddings</td><td>85%</td><td>56%</td><td>72%</td><td>50%</td></tr>
+    <tr><td>emb. + struttura</td><td>92%</td><td>62%</td><td>82%</td><td>62%</td></tr>
+    <tr><td>mosaix</td><td><b>95%</b></td><td><b>62%</b></td><td>82%</td><td>62%</td></tr>
+  </table>
+  </div>
+  <p>Intervalli di Wilson al 95%: prodotto 95% [83–99], panoramica 62% [39–82]. Con 40 e 16 domande, una domanda sposta il dato di prodotto di 2,5 punti e quello panoramico di 6.</p>
+
+  <h3>Cosa aggiungono i legami</h3>
+  <p>La scheda di ricerca &egrave; gi&agrave; fatta di metadati Mosaix, e da sola batte le parole chiave su entrambi gli insiemi. I legami fra le note aggiungono tre domande di prodotto e una panoramica sulle etichette (quattro e due sui bersagli): una famiglia che somiglia alla domanda tira su la nota che risponde davvero, e un capitolo tira su i suoi articoli. La regola dei codici e il raggruppamento delle varianti aggiungono un'altra domanda di prodotto.</p>
+
+  <h3>Dove sbaglia</h3>
+  <p>Le panoramiche: la classifica completa ne manca 6 su 16, e gli embedding semplici mancano 5 delle stesse. La risposta &egrave; un capitolo (tutti gli innesti a faccia piana, la gamma dei tubi da perforazione) e la sua scheda &egrave; povera; righe di articoli o una famiglia vicina prendono i primi posti. Capitoli che descrivono ci&ograve; che raccolgono sono il passo successivo, da misurare sullo stesso vault.</p>
+
+  <h3>Sui numeri citati prima</h3>
+  <p>Una nota precedente del progetto confrontava il 95% con il 48% del BM25 e il 60% degli embedding. Quei due numeri venivano da una costruzione precedente del vault, solo domande di prodotto, contati sui bersagli a mano, con un altro modello di embedding su pezzi di testo. Sullo stesso vault e con lo stesso metro il confronto &egrave; 68% (BM25), 72% (embedding) e 82% (classifica completa) sulle domande di prodotto.</p>
+
+  <h2 id="limits">Cosa non dimostra</h2>
+  <ul>
+    <li>Un solo dominio, un solo vault, domande in italiano su note in inglese. 56 domande: gli intervalli sono larghi.</li>
+    <li>Domande scritte da chi ha costruito il prodotto, non da chi lo usa.</li>
+    <li>Etichette date da un LLM su un insieme di candidate, senza un secondo annotatore e senza misura di accordo.</li>
+    <li>Ricerca dentro un vault. Tutti i metodi cercano nello stesso vault Mosaix; non confronta un vault con un archivio RAG sui documenti grezzi (quello &egrave; l'<a href="mosaix-vs-rag-benchmark.it.html" style="text-decoration:underline">altro benchmark</a>).</li>
+    <li>Pesi e regole della classifica sono stati scelti su queste domande: i numeri sono nel campione.</li>
+  </ul>
+
+  <div class="note"><b>Rifarlo.</b> Protocollo, script, risultati aggregati e domande anonimizzate sono in <a href="https://github.com/mosaix-format/spec/tree/main/bench/retrieval" style="text-decoration:underline">bench/retrieval</a>. Il vault e le etichette sono dati aziendali reali e restano privati; le domande sono passate per la stessa anonimizzazione e lo stesso controllo delle fughe del corpus del benchmark RAG.</div>
+
+</article>
+
+<footer>
+  <span class="fb"><svg viewBox="0 0 100 100" aria-hidden="true"><g fill="currentColor"><polygon transform="translate(31 31) rotate(41)" points="-15,-13 13,-15 15,13 -13,15"/><polygon transform="translate(69 30) rotate(47)" points="-12,-13 13,-12 12,13 -13,12"/><polygon transform="translate(30 69) rotate(44)" points="-13,-12 12,-13 13,12 -12,13"/></g><polygon transform="translate(70 70) rotate(49)" points="-14,-14 14,-13 13,14 -14,13" fill="none" stroke="currentColor" stroke-width="4"/></svg>Mosaix Format v2.1 · CC BY-SA 4.0 · © 2026 Andrea Fiorino · mosaixformat.org</span>
+  <span><a href="index.html">Format</a> · <a href="CHANGELOG.md">Changelog</a> · <a href="LICENSE.md">License</a> · <a href="https://github.com/mosaix-format/spec">GitHub</a></span>
+</footer>
+</div>
+</body>
+</html>

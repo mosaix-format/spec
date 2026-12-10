@@ -1,0 +1,131 @@
+{
+ "run": {
+  "vault_notes": 3291,
+  "cards": 3288,
+  "questions": 56,
+  "questions_with_code": 4,
+  "embedding_model": "openai/text-embedding-3-large",
+  "vault_mcp_commit": "3bdd5de",
+  "structure_weight": 0.3,
+  "code_keyword_weight": 0.15,
+  "labelled_notes": 721
+ },
+ "metrics": {
+  "bm25": {
+   "overview": {
+    "questions": 16,
+    "hit3": 6,
+    "hit3_rate": 0.375,
+    "ndcg5": 0.2895,
+    "unjudged_top3": 25,
+    "hit3_targets": 4,
+    "hit3_targets_rate": 0.25
+   },
+   "product": {
+    "questions": 40,
+    "hit3": 29,
+    "hit3_rate": 0.725,
+    "ndcg5": 0.5551,
+    "unjudged_top3": 33,
+    "hit3_targets": 27,
+    "hit3_targets_rate": 0.675
+   },
+   "all": {
+    "questions": 56,
+    "hit3": 35,
+    "hit3_rate": 0.625,
+    "ndcg5": 0.4792,
+    "unjudged_top3": 58,
+    "hit3_targets": 31,
+    "hit3_targets_rate": 0.5536
+   }
+  },
+  "embeddings": {
+   "overview": {
+    "questions": 16,
+    "hit3": 9,
+    "hit3_rate": 0.5625,
+    "ndcg5": 0.6761,
+    "unjudged_top3": 1,
+    "hit3_targets": 8,
+    "hit3_targets_rate": 0.5
+   },
+   "product": {
+    "questions": 40,
+    "hit3": 34,
+    "hit3_rate": 0.85,
+    "ndcg5": 0.7506,
+    "unjudged_top3": 4,
+    "hit3_targets": 29,
+    "hit3_targets_rate": 0.725
+   },
+   "all": {
+    "questions": 56,
+    "hit3": 43,
+    "hit3_rate": 0.7679,
+    "ndcg5": 0.7293,
+    "unjudged_top3": 5,
+    "hit3_targets": 37,
+    "hit3_targets_rate": 0.6607
+   }
+  },
+  "embeddings+structure": {
+   "overview": {
+    "questions": 16,
+    "hit3": 10,
+    "hit3_rate": 0.625,
+    "ndcg5": 0.6852,
+    "unjudged_top3": 0,
+    "hit3_targets": 10,
+    "hit3_targets_rate": 0.625
+   },
+   "product": {
+    "questions": 40,
+    "hit3": 37,
+    "hit3_rate": 0.925,
+    "ndcg5": 0.7967,
+    "unjudged_top3": 0,
+    "hit3_targets": 33,
+    "hit3_targets_rate": 0.825
+   },
+   "all": {
+    "questions": 56,
+    "hit3": 47,
+    "hit3_rate": 0.8393,
+    "ndcg5": 0.7648,
+    "unjudged_top3": 0,
+    "hit3_targets": 43,
+    "hit3_targets_rate": 0.7679
+   }
+  },
+  "mosaix": {
+   "overview": {
+    "questions": 16,
+    "hit3": 10,
+    "hit3_rate": 0.625,
+    "ndcg5": 0.6969,
+    "unjudged_top3": 0,
+    "hit3_targets": 10,
+    "hit3_targets_rate": 0.625
+   },
+   "product": {
+    "questions": 40,
+    "hit3": 38,
+    "hit3_rate": 0.95,
+    "ndcg5": 0.8105,
+    "unjudged_top3": 0,
+    "hit3_targets": 33,
+    "hit3_targets_rate": 0.825
+   },
+   "all": {
+    "questions": 56,
+    "hit3": 48,
+    "hit3_rate": 0.8571,
+    "ndcg5": 0.778,
+    "unjudged_top3": 0,
+    "hit3_targets": 43,
+    "hit3_targets_rate": 0.7679
+   }
+  }
+ }
+}
