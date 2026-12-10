@@ -43,6 +43,8 @@ mosaix check <vault_dir>
 mosaix check <vault_dir> --json
 mosaix check <vault_dir> --check-rev --exclude=exports
 mosaix check <vault_dir> --target=2.0     # check a 1.x vault against 2.0
+mosaix check <vault_dir> --profile=lite   # entry level: errors only for frontmatter, id and unresolved links
+mosaix questions <vault_dir> --group      # open questions and to-confirm notes, grouped by entity
 ```
 
 Exit codes: `0` clean · `1` errors · `2` warnings only.
@@ -128,7 +130,8 @@ Tools: `read_note`, `search`, `list_notes`, `query`, `triples`, `entities`, `nei
 | `graph.py` | `VaultGraph`: orphans, broken_links, components |
 | `_yaml.py` | Minimal YAML parser (internal, extracted from audit_reference.py) |
 | `query/` | `Vault`: query model (`model.py`), filter semantics (`filter.py`), one-line syntax (`syntax.py`), SQLite/FTS5 index (`index.py`) |
-| `cli.py` | `mosaix check`, `query`, `triples`, `entities`, `index`, `sql`, `search` |
+| `cli.py` | `mosaix check`, `query`, `triples`, `entities`, `index`, `sql`, `search`, `questions` |
+| `questions.py` | Open questions (ledger entries, `to-confirm` notes), grouped by entity or by sources; output only |
 
 ## License
 

@@ -30,6 +30,8 @@ class Report:
     target: str = "2.0"                 # "2.0", or "1.x" for a vault that declares 1.x
     declared: str | None = None         # the `mosaix:` value of the meta note
     would_fail_2_0: int | None = None   # 1.x mode: findings that are errors under 2.0
+    profile: str = "full"               # "lite": errors outside the lite set reported as warnings
+    demoted: int = 0                    # lite: how many errors became warnings
 
     @property
     def conformant(self) -> bool:
@@ -45,11 +47,13 @@ class Report:
 
 
 def validate_vault(path: Path | str, *, check_rev: bool = False, exclude: tuple[str, ...] = (),
-                   target: str | None = None) -> Report:
+                   target: str | None = None, profile: str = "full") -> Report:
     """Validate an entire vault with the reference checker. `target` ("1.3", "2.0") overrides
-    the version the vault declares in its meta note."""
-    r = _audit.audit(Path(path), check_rev=check_rev, exclude=exclude, target=target)
-    report = Report(target=r["target"], declared=r["mosaix"], would_fail_2_0=r["would_fail_2_0"])
+    the version the vault declares in its meta note. `profile="lite"` keeps as errors only a
+    missing frontmatter, a missing, invalid or duplicate `id` and unresolved links (#33)."""
+    r = _audit.audit(Path(path), check_rev=check_rev, exclude=exclude, target=target, profile=profile)
+    report = Report(target=r["target"], declared=r["mosaix"], would_fail_2_0=r["would_fail_2_0"],
+                    profile=profile, demoted=r.get("demoted", 0))
     for f in r["findings"]:
         sev = f["severity"]
         issue = Issue(code=f["code"] or "", message=f["message"], path=f["path"])
