@@ -34,6 +34,9 @@ python -m mosaix_mcp /path/to/vault
 python -m mosaix_mcp /path/to/vault --index
 python -m mosaix_mcp /path/to/vault --allow-sql
 
+# 4 tools instead of the full set (search, read_note, query, write_note); also MOSAIX_MCP_PROFILE=lite
+python -m mosaix_mcp /path/to/vault --writable --profile lite
+
 # Verbose error output on stderr
 python -m mosaix_mcp /path/to/vault --verbose
 ```

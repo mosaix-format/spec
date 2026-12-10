@@ -5,6 +5,8 @@ or `uvx mosaix-format mcp` with nothing installed.
 
 --index      keep the query cache in <vault>/.mosaix/index.sqlite (RFC 0002 §5)
 --allow-sql  expose the read-only `sql` tool (implies --index)
+--profile lite  expose 4 tools (search, read_note, query, write_note) instead of the full set;
+             also MOSAIX_MCP_PROFILE=lite
 """
 from __future__ import annotations
 
@@ -14,7 +16,14 @@ from pathlib import Path
 
 def main(argv: list[str] | None = None) -> None:
     args = sys.argv[1:] if argv is None else argv
-    vault_args = [a for a in args if not a.startswith("--")]
+    from .surface import profile_from
+    try:
+        profile = profile_from(args)
+    except ValueError as exc:
+        print(f"mosaix-mcp: {exc}", file=sys.stderr)
+        sys.exit(2)
+    skip = {i + 1 for i, a in enumerate(args) if a == "--profile"}
+    vault_args = [a for i, a in enumerate(args) if not a.startswith("--") and i not in skip]
     vault_path = None
     if vault_args:
         vault_path = Path(vault_args[0]).expanduser().resolve()
@@ -25,7 +34,7 @@ def main(argv: list[str] | None = None) -> None:
     verbose = "--verbose" in args
     from .server import run
     run(vault_path, writable=writable, verbose=verbose,
-        use_index="--index" in args, allow_sql="--allow-sql" in args)
+        use_index="--index" in args, allow_sql="--allow-sql" in args, profile=profile)
 
 
 if __name__ == "__main__":
