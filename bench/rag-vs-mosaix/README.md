@@ -4,6 +4,50 @@ Does a Mosaix vault, as the layer before retrieval, give agents fewer hidden con
 less write damage, more traceable answers and a lower cost per question than a standard RAG
 store built from the same documents? Protocol: [PROTOCOL.md](PROTOCOL.md). Results of the counted runs: [RESULTS.md](RESULTS.md).
 
+## Rerun it: the public synthetic corpus
+
+The corpus of the counted runs is private. The public one is synthetic (`synthetic_corpus.py`):
+the same shape (ERP API records and a 2022 catalogue in Markdown for the same items, the
+catalogue printed by family and size, a Mosaix vault with `values_by_source` and `to-confirm`),
+invented brand, family and item names, real public standards and physical values, and a known set
+of disagreements, so the gold answers are known by construction. It goes through the same
+`build_corpus.build` as the private corpus, and the generator fails if the gold the build extracts
+differs from what it planted. Nothing is downloaded: the same seed gives the same files and hashes.
+
+```bash
+cd bench/rag-vs-mosaix
+
+# 1. corpus and question set (no secrets, about 1 minute)
+python synthetic_corpus.py --out corpus-synth     # seed 20261210: vault sha256 582e3780bbb2...
+python make_questions.py --corpus corpus-synth    # once: 60 C + 40 A, sha256 760b2f2241db...
+python ../../audit_reference.py corpus-synth/vault --json   # the vault passes the checker (exit 0)
+
+# 2. dry runs: no model, no cost (exposure and context tokens; files-agent has no dry-run driver)
+python run_qa.py --corpus corpus-synth --arm rag --name synth-dry-rag --dry-run
+python run_qa.py --corpus corpus-synth --arm rag-agent --name synth-dry-rag-agent --dry-run
+python run_qa.py --corpus corpus-synth --arm mosaix --name synth-dry-mosaix --dry-run
+python run_qa.py --corpus corpus-synth --arm mosaix-direct --name synth-dry-mosaix-direct --dry-run
+python write_task.py --corpus corpus-synth --out runs/synth-write-dry.json
+
+# 3. counted runs (paid: your API key, your budget). Temperature 0, N >= 5 per arm
+#    (names ...-1 ... -5), GPT-6 Luna on all five arms: a low-cost model, which is what Mosaix
+#    is meant to work well on (#41)
+export LLM_BASE_URL=https://openrouter.ai/api/v1 LLM_API_KEY=...
+for arm in rag rag-agent mosaix mosaix-direct files-agent; do
+  python run_qa.py --corpus corpus-synth --arm $arm --driver llm --model openai/gpt-6-luna \
+    --embedding openai:text-embedding-3-large --price-in <$/Mtok> --price-out <$/Mtok> \
+    --price-emb <$/Mtok> --name synth-luna-$arm-1 --i-have-approval
+done
+python score.py --corpus corpus-synth runs/synth-luna-*
+```
+
+A run name is used once (`run_qa.py` refuses an existing one), and counted runs need committed
+code. The dry-run figures of this corpus are in [PROTOCOL.md](PROTOCOL.md#dry-runs-on-the-synthetic-corpus).
+Other sizes: `--families`, `--conflict-rows`, `--rerated-pressure`, `--rerated-temp`,
+`--precision-rows`, `--erp-only-share`, `--seed` (`python synthetic_corpus.py -h`).
+
+## The private corpus (owner only)
+
 ```bash
 # 1. corpus (private input, anonymised output; the salt stays private)
 MOSAIX_BENCH_SALT=... python build_corpus.py --vault <vault_fisso run> --out corpus
@@ -21,12 +65,16 @@ python run_qa.py --corpus corpus --arm mosaix --driver llm --model <model> \
   --embedding openai:text-embedding-3-large --price-in <$/Mtok> --price-out <$/Mtok> \
   --name r1-mosaix --i-have-approval
 python score.py --corpus corpus runs/r1-*
+
+# the synthetic corpus checked against the private names list (exit 2 if one appears)
+python synthetic_corpus.py --out runs/synth-leak-check --leak-terms-from <private config.json>
 ```
 
 Requirements: Python 3.10+, numpy. The Mosaix arm uses `mosaix_mcp` from this repository
 (safe writes from PR #23: `if_version`, CONFLICT, validation before writing).
 
-Files: `anonymize.py` (pseudonyms, leak check), `build_corpus.py`, `make_questions.py`,
-`rag.py` (chunking, tf-idf or API embeddings), `agents.py` (the three arms, LLM and heuristic
-drivers), `llm.py` (OpenAI-compatible client, usage), `score.py` (deterministic scoring),
-`run_qa.py` (one counted run), `write_task.py` (concurrent writes).
+Files: `synthetic_corpus.py` (the public corpus), `anonymize.py` (pseudonyms, leak check),
+`build_corpus.py`, `make_questions.py`, `rag.py` (chunking, tf-idf or API embeddings),
+`agents.py` (the arms, LLM and heuristic drivers), `llm.py` (OpenAI-compatible client, usage),
+`score.py` (deterministic scoring), `run_qa.py` (one counted run), `write_task.py` (concurrent
+writes). Tests (no private data, no model): `python -m pytest bench/rag-vs-mosaix/tests`.

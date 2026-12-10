@@ -28,6 +28,33 @@ the Mosaix arm costing more per answered question once its import is counted.
 
 The PDF -> Markdown conversion is shared by all arms and is not measured.
 
+**The public corpus is synthetic** (decision of 2026-12-10, issue #39). The real corpus, even
+anonymised, is not published. `synthetic_corpus.py` writes a corpus anyone can rebuild, with the
+same layout and the same shape:
+- An invented hose range: 80 families (fictional brand roots, real public standards such as
+  EN 853 2SN, EN 856 4SP, SAE J517 100R7, EN ISO 6134, EN 12115), 735 items with invented
+  names and ERP codes, plus families, norms, chapters and applications as ERP records (858 in
+  all). Sizes, pressures, bend radii, weights and temperatures follow the standards, with a
+  spread per brand.
+- Two sources per item: the ERP API records, and a 2022 catalogue (74 pages: chapters, one page
+  per family, technical pages, 2 company pages the build drops) printed by family and size, never
+  by item name. 20 of the 80 families are only in the ERP, and some sizes are only on one side.
+- The vault is built the way `build_corpus.py` builds the private one, through the same function
+  (`build_corpus.build`): `values_by_source` and `status: to-confirm` where the sources disagree,
+  the item joined to its catalogue page by family and size. It passes the reference checker.
+- The disagreements are planted, so the gold is known by construction: 2 families re-rated (the
+  catalogue has the old working, psi and burst pressure on every row), 1 family with an older
+  maximum temperature, 75 rows with one to three values that differ. **180 contradictions on 114
+  item notes (109 item names)**, 2,602 controls. 53 values differ only by precision (the ERP has
+  one more decimal): by the precision rule they are in neither gold file. The generator re-reads
+  the gold the build extracts and fails if it differs from what it planted.
+- A value in disagreement is drawn again when it occurs among the numbers a retriever would put
+  next to it (same hose type, same size, technical pages): the exposure check is a substring
+  match, and a coincidence would count as exposure.
+- Seeded (default 20261210): the same seed gives the same files and hashes on every platform.
+  About a quarter of the private corpus; the per-question cost does not depend on its size.
+  Commands: [README.md](README.md).
+
 ## Arms (same model, same instructions, same questions)
 
 | arm | store | how the model reads |
@@ -147,6 +174,33 @@ are by construction (one value per attribute, the second source overwrites the f
 and all of `mosaix-naive`'s, are concurrent overwrites. The two effects are separate on purpose:
 the multi-source schema (`values_by_source`) and the concurrency check (`if_version`) each count.
 
+## Dry runs on the synthetic corpus
+
+No model, tf-idf embeddings, 2026-12-10. Default corpus (seed 20261210, vault sha256
+`582e3780bbb2…`), question set sha256 `760b2f2241db…` (60 C, 40 A). Not counted runs.
+
+| arm | both conflicting values in the context | control value in the context | input tokens / question |
+|---|---|---|---|
+| rag | 0% | 100% | ~1,950 |
+| rag-agent (item name + family queries) | 0% | 100% | ~3,930 |
+| mosaix | 100% | 100% | ~690 |
+| mosaix-direct | 100% | 100% | ~760 |
+
+Concurrent writes, 120 updates per seed, seeds 1-5 (min-max):
+
+| store | lost updates | original values lost | hidden contradictions | retries |
+|---|---|---|---|---|
+| docstore | 44-46 | 74-76 | 40 | 0 |
+| mosaix-naive | 9-14 | 0 | 0 | 0 |
+| mosaix | 0 | 0 | 0 | 9-16 |
+
+The same picture as the private corpus. The RAG arms read the item's ERP record every time but
+almost never the catalogue row: the rag-agent heuristic finds the family's catalogue page in 2 of
+the 60 C questions, and in both the retrieved chunk is not the one with the row (private corpus:
+1.7% and 6.7%). The ERP records are longer than the private ones (820 characters on average, 535
+in the private corpus), hence more input tokens for the RAG arms. `files-agent` has no dry-run
+driver.
+
 ## Changes during the counted runs (declared, rule 5)
 
 - 2026-12-07: the embedding cache failed to save when the model id contains "/" (OpenRouter ids):
@@ -164,5 +218,7 @@ the multi-source schema (`values_by_source`) and the concurrency check (`if_vers
   Results: [RESULTS.md](RESULTS.md).
 
 Still open:
+- Counted runs on the synthetic corpus, to check that a person with the repository and an API
+  key reproduces the tables of RESULTS.md within their ranges (issue #39).
 - The write task with LLM agents on the same events.
 - The 221-contradiction reference from `attributi.json`, once copied from the owner's PC.

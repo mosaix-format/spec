@@ -3,3 +3,5 @@ corpus/
 runs/
 _cache/
 __pycache__/
+# the synthetic corpus is regenerated from its seed (same seed, same hashes)
+corpus-synth/
