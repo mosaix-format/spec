@@ -124,7 +124,9 @@ Tools: `read_note`, `search`, `list_notes`, `query`, `triples`, `entities`, `nei
 | `parser.py` | `parse_note(path) → Note` |
 | `validator.py` | `validate_note(note)`, `validate_vault(path) → Report` (errors, warnings, info, target) |
 | `_audit.py` | the reference checker, generated from `audit_reference.py` by `scripts/sync_checker.py` (do not edit it here): same codes, dossiers, 1.x/2.0 handling. The MCP server's `check` uses it too |
-| `crud.py` | `create_note()`, `update_frontmatter()`, `delete_note()` (raises) |
+| `crud.py` | `create_note()`, `update_frontmatter()`, `delete_note()` (raises). Safe writes: vault lock, checked against the vault first (no duplicate `id`, no unresolved link: `VALIDATION_ERROR`), atomic, `if_version` (`CONFLICT`) |
+| `safe_io.py` | Atomic writes, the vault lock (`.mosaix/write.lock`) and the journal that makes a multi-file change all or nothing. Shared with the MCP server |
+| `vault_writes.py` | The vault-level rules checked before a write (E020, E006, E008, E009, E011), `if_version`, vault root discovery. Shared with the MCP server |
 | `graph.py` | `VaultGraph`: orphans, broken_links, components |
 | `_yaml.py` | Minimal YAML parser (internal, extracted from audit_reference.py) |
 | `query/` | `Vault`: query model (`model.py`), filter semantics (`filter.py`), one-line syntax (`syntax.py`), SQLite/FTS5 index (`index.py`) |

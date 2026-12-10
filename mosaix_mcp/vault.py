@@ -9,23 +9,14 @@ from collections import defaultdict
 from pathlib import Path
 
 from .safe_io import ConflictError, Transaction, VaultLock, atomic_write, file_version, recover, version_of
+from mosaix import vault_writes  # safe_io ran ensure_library(): the library is importable
 
 
 def _reference_checker():
-    """The reference checker lives once, in the `mosaix-format` library (`mosaix._audit`, generated
-    from audit_reference.py by scripts/sync_checker.py). Installed package first; from a clone of
-    the repository, the sibling `mosaix-py/src`."""
-    try:
-        from mosaix import _audit
-        return _audit
-    except ImportError:
-        import sys
-        src = Path(__file__).resolve().parent.parent / "mosaix-py" / "src"
-        if (src / "mosaix" / "_audit.py").is_file():
-            sys.path.insert(0, str(src))
-            from mosaix import _audit
-            return _audit
-    raise RuntimeError("The check tool needs the mosaix-format library: pip install 'mosaix-format>=2.1'")
+    """The reference checker lives once, in the library (`mosaix._audit`, generated from
+    audit_reference.py by scripts/sync_checker.py)."""
+    from mosaix import _audit
+    return _audit
 
 # ── Search mode ────────────────────────────────────────────────────────────────
 # SEARCH_MODE env var: "reference" (default) = original substring count,
@@ -1115,54 +1106,15 @@ class VaultIndex:
 
     @staticmethod
     def _check_version(target: Path, rel: str, if_version: str | None) -> None:
-        """`if_version` e' il `version` che il client ha letto (read_note): se il file e' cambiato
-        da allora, la scrittura si rifiuta invece di cancellare il lavoro di un altro."""
-        if if_version is None:
-            return
-        current = file_version(target)
-        if current != str(if_version).strip():
-            what = "was deleted" if current is None else f"is now at version {current}"
-            raise ConflictError(
-                f"CONFLICT: {rel!r} changed since you read it (you had {if_version}, it {what}). "
-                f"Read it again, merge, and retry with the new version.")
+        """`if_version` check: the library's (`mosaix.vault_writes.check_version`)."""
+        vault_writes.check_version(target, rel, if_version)
 
     def _graph_violations(self, rel: str, fm: dict, body: str, check_links: bool = True) -> list[str]:
-        """Le regole che dipendono dal resto del vault, controllate prima di scrivere (le stesse
-        del checker): `id` unico tra le note vive (E020), `links` che risolvono (E008, E009),
-        wikilink del body che risolvono (E006), frammenti di un documento che esistono (E011)."""
-        nfm = normalise(dict(fm))
-        out: list[str] = []
-        stem = Path(rel).stem
-        nid = str(nfm.get("id") or "").strip()
-        live_new = not is_superseded(stem, nfm)
-        if nid and live_new:
-            for other_rel, o in self._notes.items():
-                if other_rel == rel or is_superseded(o["stem"], o["fm"]):
-                    continue
-                if str((o["fm"] or {}).get("id") or "").strip() == nid:
-                    out.append(f"duplicate `id` {nid}, already on {other_rel} (E020)")
-        if not check_links:
-            return out
-        stems = set(self._all_stems) | {stem}
-        ids = {str((o["fm"] or {}).get("id") or "").strip() for o in self._notes.values()} | {nid}
-        for t_raw in nfm.get("links", []) or []:
-            t = str(t_raw).strip()
-            if not t:
-                continue
-            if ULID_RE.match(t):
-                if t not in ids:
-                    out.append(f"links id `{t}` does not resolve to any note (E008)")
-            elif t not in stems:
-                out.append(f"links target `{t}` does not exist (E009)")
-        for target in sorted(set(WIKILINK.findall(body)) | set(EMBED.findall(body))):
-            t = target.strip().split("/")[-1]
-            if t not in stems and "." not in t:
-                out.append(f"broken link [[{target.strip()}]] (E006)")
-        if str(nfm.get("type", "")).lower() == "document":
-            for f in nfm.get("fragments", []) or []:
-                if str(f).strip() not in stems:
-                    out.append(f"fragment `{f}` does not exist (E011)")
-        return out
+        """The vault-level rules (E020, E006, E008, E009, E011), from the library
+        (`mosaix.vault_writes.graph_violations`), over this index."""
+        notes = [vault_writes.NoteRef(r, o["stem"], o["fm"] or {}) for r, o in self._notes.items()]
+        return vault_writes.graph_violations(rel, fm, body, notes, check_links=check_links,
+                                             extra_stems=self._all_stems)
 
     def delete_note(self, path: str, force: bool = False, if_version: str | None = None) -> dict:
         """Rimuovi una nota dal vault, con guardia sui link entranti (MCP-TOOL-SURFACE).
