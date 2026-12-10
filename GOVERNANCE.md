@@ -68,7 +68,26 @@ the checker run with `--target=<new>` reports zero errors.
 (Until 2.0 this section allowed a per-note `mosaix_version`. No checker ever
 read it; 2.0 drops it, see RFC 0001 §6.)
 
-## 6. Maintainer
+## 6. Stability freeze of 2.1
+
+The specification went from 1.1 to 2.1 in three months. To give implementers a
+stable target, **2.1 is frozen from 2026-12-07 until 2027-06-07**.
+
+During the freeze:
+
+- Only **2.1.x patch releases** ship: clarifications, errata, new conformance
+  cases. No new MUST or SHOULD, no new CORE key, no new rule.
+- Allowed, because they change no normative text: checker options and
+  profiles, tools, tests and conformance cases, documentation, behaviour of
+  the reference MCP server.
+- Additive proposals that add normative text (for example the conformant
+  writers section, or a declared Lite conformance level) wait for **2.2**,
+  opened as RFCs when the freeze ends. They can ship earlier as tooling only.
+
+A vault conformant to 2.1 on 2026-12-07 stays conformant to every 2.1.x
+release.
+
+## 7. Maintainer
 
 BDFL (Benevolent Dictator For Life): Andrea Fiorino
 Contact: via GitHub Issues

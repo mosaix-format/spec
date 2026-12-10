@@ -55,13 +55,39 @@ enough.
 
 ## 5. Version declaration
 
-A note MAY declare `mosaix_version: 1.1` in its frontmatter. The checker
-validates against the declared version. If not declared, it validates against
-the latest version supported by the checker.
+A vault declares the version it targets once, in its meta note:
+`mosaix: "1.3"`. The checker validates against the declared MAJOR version:
+a vault declaring 1.x is checked with the 1.x rules and keeps its 1.x verdict
+and exit code, and the findings that a newer MAJOR would report are listed as
+info. A vault that declares nothing is checked against the latest version the
+checker supports. `--target=` overrides the declaration.
 
-This allows vaults with notes at different versions during migration.
+Moving to a new MAJOR is a decision of the vault: change the declaration when
+the checker run with `--target=<new>` reports zero errors.
 
-## 6. Maintainer
+(Until 2.0 this section allowed a per-note `mosaix_version`. No checker ever
+read it; 2.0 drops it, see RFC 0001 §6.)
+
+## 6. Stability freeze of 2.1
+
+The specification went from 1.1 to 2.1 in three months. To give implementers a
+stable target, **2.1 is frozen from 2026-12-07 until 2027-06-07**.
+
+During the freeze:
+
+- Only **2.1.x patch releases** ship: clarifications, errata, new conformance
+  cases. No new MUST or SHOULD, no new CORE key, no new rule.
+- Allowed, because they change no normative text: checker options and
+  profiles, tools, tests and conformance cases, documentation, behaviour of
+  the reference MCP server.
+- Additive proposals that add normative text (for example the conformant
+  writers section, or a declared Lite conformance level) wait for **2.2**,
+  opened as RFCs when the freeze ends. They can ship earlier as tooling only.
+
+A vault conformant to 2.1 on 2026-12-07 stays conformant to every 2.1.x
+release.
+
+## 7. Maintainer
 
 BDFL (Benevolent Dictator For Life): Andrea Fiorino
 Contact: via GitHub Issues

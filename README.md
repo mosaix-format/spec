@@ -255,6 +255,8 @@ A minimal MCP server (JSON-RPC 2.0 over stdio, stdlib-only Python). Six core too
 
 Specification 2.1.0 and `mosaix-format` 2.1.0, December 2026: the queryable vault (RFC 0002). 2.0.0 made `id` required and unique (RFC 0001). The format was extracted from three vaults in production use (code documentation, industrial market intelligence, education marketing). See the [changelog](CHANGELOG.md).
 
+**Stability:** 2.1 is frozen until 2027-06-07. Until then only 2.1.x patch releases ship (clarifications, errata, conformance cases); no new normative requirement. Tools, tests and docs keep moving. See [`GOVERNANCE.md`](GOVERNANCE.md) §6.
+
 Mosaix is an open format. The specification is open (CC BY-SA 4.0); the tools (library, CLI, MCP server, scripts, skills) are MIT; the reference checker is under either. See [`LICENSE.md`](LICENSE.md). How vaults are produced, enriched, searched or composed is out of scope of the specification by design (§8). `skill/` is optional and non-normative: nothing in the specification or the checker depends on it.
 
 ## Check on every push
