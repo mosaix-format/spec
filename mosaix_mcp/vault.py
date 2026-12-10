@@ -598,16 +598,18 @@ class VaultIndex:
                 continue
             rel = "/".join(rel_parts)
             try:
-                text = p.read_text(encoding="utf-8", errors="replace")
+                data = p.read_bytes()
             except OSError:
                 continue
+            # newlines as read_text gave them before (#35 needs the bytes for the version)
+            text = data.decode("utf-8", errors="replace").replace("\r\n", "\n").replace("\r", "\n")
             fm, body = parse_frontmatter(text)
             if fm is not None:
                 fm = normalise(fm)
             is_meta = (p.stem.lower() in META_NAMES
                        or any(part.lower() in META_DIRS for part in rel_parts[:-1]))
             self._notes[rel] = {"path": p, "rel": rel, "stem": p.stem,
-                                "fm": fm, "body": body, "is_meta": is_meta}
+                                "fm": fm, "body": body, "is_meta": is_meta, "version": version_of(data)}
             self._index_rel(rel)
 
     def _resolve_ref(self, path: str) -> str | None:
@@ -746,10 +748,11 @@ class VaultIndex:
                     "title": fm.get("title", n["stem"]),
                     "summary": fm.get("summary", ""),
                     "score": round(total, 4),
+                    "version": n.get("version"),
                 })
 
         results.sort(key=lambda x: -x["score"])
-        return results[:20]
+        return results
 
     def search(self, query: str, field: str | None = None,
                include_superseded: bool = False) -> list[dict]:
@@ -794,10 +797,11 @@ class VaultIndex:
                     "title": fm.get("title", n["stem"]),
                     "summary": fm.get("summary", ""),
                     "score": score,
+                    "version": n.get("version"),
                 })
 
         results.sort(key=lambda x: -x["score"])
-        return results[:20]
+        return results
 
     def list_notes(self, tag: str | None = None, note_type: str | None = None,
                    include_superseded: bool = False) -> list[dict]:
@@ -824,6 +828,8 @@ class VaultIndex:
                 "type": fm.get("type", ""),
                 "tags": tags or [],
                 "updated": str(fm.get("updated", "")),
+                "summary": fm.get("summary", ""),
+                "version": n.get("version"),
             })
         out.sort(key=lambda x: x["updated"] or "", reverse=True)
         return out
@@ -1147,7 +1153,8 @@ class VaultIndex:
                     out.append(f"fragment `{f}` does not exist (E011)")
         return out
 
-    def delete_note(self, path: str, force: bool = False, if_version: str | None = None) -> dict:
+    def delete_note(self, path: str, force: bool = False, if_version: str | None = None,
+                    dry_run: bool = False) -> dict:
         """Rimuovi una nota dal vault, con guardia sui link entranti (MCP-TOOL-SURFACE).
 
         Se altre note la linkano il server rifiuta, a meno di `force: true`. La via
@@ -1163,6 +1170,11 @@ class VaultIndex:
             self._check_version(target, rel, if_version)
 
             incoming = _incoming(self._notes, self._all_stems).get(n["stem"], 0)
+            if dry_run:
+                # what the call would do, nothing written (MCP-TOOL-SURFACE: confirmation step)
+                return {"path": rel, "dry_run": True, "would_delete": not incoming or force,
+                        "incoming_refs": incoming, "needs_force": bool(incoming),
+                        "version": file_version(target)}
             if incoming and not force:
                 raise ValueError(
                     f"PERMISSION_DENIED: {n['rel']!r} has {incoming} incoming link(s). "
@@ -1201,7 +1213,7 @@ class VaultIndex:
         return changed
 
     def move_note(self, src: str, dst: str, if_version: str | None = None,
-                  _fail_after: int | None = None) -> dict:
+                  dry_run: bool = False, _fail_after: int | None = None) -> dict:
         """Sposta o rinomina una nota riscrivendo i wikilink entranti (MCP-TOOL-SURFACE).
 
         La destinazione non deve esistere. I riferimenti `[[stem]]` nel body e le voci
@@ -1275,6 +1287,10 @@ class VaultIndex:
                     touched.append(rel_p)
                     updated += changes
 
+            if dry_run:
+                # what the call would do, nothing written (MCP-TOOL-SURFACE: confirmation step)
+                return {"from": old_rel, "to": rel_dst, "dry_run": True, "would_update_refs": updated,
+                        "files_changed": touched, "version": file_version(old_path)}
             if old_path not in txn.changes:     # rglob non l'ha vista (non dovrebbe succedere)
                 txn.write(target, old_path.read_bytes())
                 txn.delete(old_path)
