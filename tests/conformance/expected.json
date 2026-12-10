@@ -46,6 +46,7 @@
   "edge-cases/ulid_link_resolution/": {"errors": ["E008"], "warnings": []},
   "edge-cases/payload_folder/":       {"errors": [], "warnings": []},
   "edge-cases/custom_entity_type/":  {"errors": [], "warnings": []},
+  "edge-cases/quoted_comma_entities/": {"errors": [], "warnings": []},
   "edge-cases/heading_anchor/":        {"errors": ["E006"], "warnings": []},
   "edge-cases/italian_aliases/":       {"errors": [], "warnings": ["W003"]},
   "edge-cases/entity_registry/":      {"errors": [], "warnings": []},
