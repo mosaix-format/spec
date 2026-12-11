@@ -8,6 +8,9 @@ Arms:
   mosaix-direct  no retrieval model and no agent loop: the note titles found verbatim in the
               question (entity linking on the vault's titles, longest first) are read in code and
               given to ONE model call. Measures the vault's notes as context, without the loop.
+  mosaix-preretrieval  Mnemora's chat turn: the runtime searches the vault with the question
+              before the first model call and puts the first 5 notes in the prompt whole; the model
+              keeps the read tools of `mosaix` for what they do not hold.
   files-agent the "standard" agentic flow: the model gets generic file tools (list_files, grep,
               read_file) over the same raw documents the RAG arms index (corpus/raw), as a coding
               agent would work on a folder. The baseline for "agent with Mosaix vs agent without".
@@ -149,6 +152,40 @@ class DirectMosaix:
         return "\n\n".join(parts), trace
 
 
+class PreRetrievalMosaix:
+    """Mnemora's chat turn: the runtime searches the vault before the first model call.
+
+    Mirrors `pre_retrieval` in Mnemora's server (vault-mcp, `discovery_bridge.py`): the question
+    is the search query, the first 5 notes found go into the prompt whole (12,000 characters at
+    most each), and the model keeps the read tools for what the injected notes do not hold. The
+    note search is the same embedding as the RAG arms (`--embedding`), over whole notes instead
+    of chunks of the raw documents.
+    """
+
+    def __init__(self, tools: MosaixTools, corpus: Path, embedding: str = "tfidf", top: int = 5,
+                 max_chars: int = 12_000):
+        from rag import RagIndex
+        self.tools = tools
+        self.top = top
+        self.max_chars = max_chars
+        vault = tools.state.vault_path
+        notes = [{"id": rel, "doc": rel, "source": "vault",
+                  "text": (vault / rel).read_text(encoding="utf-8", errors="replace")}
+                 for rel in sorted(tools.state.index._notes)]
+        self.index = RagIndex(corpus, embedding, chunks=notes)
+        self.import_usage = self.index.import_usage
+
+    def context(self, question: str) -> tuple[str, list[dict], Usage]:
+        hits, usage = self.index.search(question, self.top)
+        parts, trace = [], [{"tool": "pre_retrieval", "ids": [h["id"] for h in hits]}]
+        for h in hits:
+            note = self.tools.call("read_note", {"path": h["id"]})
+            if len(note) > self.max_chars:
+                note = note[:self.max_chars] + "\n[cut]"
+            parts.append(f"[note: {h['id']}]\n{note}")
+        return "\n\n".join(parts), trace, usage
+
+
 FILE_TOOLS = [
     {"name": "list_files", "description": "List the files and folders under a path of the document folder "
                                           "(ERP API records as JSON, the 2022 catalogue as Markdown).",
@@ -217,7 +254,7 @@ class FileTools:
 # ---------------------------------------------------------------------------------------------
 def answer(arm: str, driver: str, q: dict, *, rag=None, mosaix: MosaixTools | None = None,
            client=None, k: int = 8, max_turns: int = 8, direct: DirectMosaix | None = None,
-           files: FileTools | None = None) -> dict:
+           files: FileTools | None = None, pre: PreRetrievalMosaix | None = None) -> dict:
     """One question through one arm. Returns the record that score.py reads."""
     question = q["question"]
     if driver == "llm":
@@ -241,6 +278,11 @@ def answer(arm: str, driver: str, q: dict, *, rag=None, mosaix: MosaixTools | No
         elif arm == "mosaix-direct":
             context, trace = direct.context(question)
             text, usage, _ = run_llm_agent(client, question, [], None, 1, context)
+        elif arm == "mosaix-preretrieval":
+            context, trace, u0 = pre.context(question)
+            text, usage, more = run_llm_agent(client, question, mosaix.tools, mosaix.call, max_turns, context)
+            usage.add(u0)
+            trace += more
         elif arm == "files-agent":
             text, usage, trace = run_llm_agent(client, question, FILE_TOOLS, files.call, max_turns)
         else:
@@ -251,9 +293,14 @@ def answer(arm: str, driver: str, q: dict, *, rag=None, mosaix: MosaixTools | No
     # heuristic: what the model would get to read, and its cost in input tokens
     if arm == "files-agent":
         raise SystemExit("files-agent has no heuristic driver: run it with --driver llm")
-    if arm == "mosaix-direct":
-        context, trace = direct.context(question)
+    if arm in ("mosaix-direct", "mosaix-preretrieval"):
+        if arm == "mosaix-direct":
+            context, trace = direct.context(question)
+            u = Usage()
+        else:
+            context, trace, u = pre.context(question)
         usage = Usage(estimate_tokens(SYSTEM + question + context), 0, 0, 0.0, True)
+        usage.add(u)
         return {"id": q["id"], "arm": arm, "driver": driver, "context": context, "usage": usage.as_dict(),
                 "trace": trace}
     if arm in ("rag", "rag-agent"):

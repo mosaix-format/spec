@@ -99,13 +99,14 @@ def test_dry_run_pipeline_end_to_end(small, tmp_path):
     assert sum(q["kind"] == "C" for q in qs) == 8 and sum(q["kind"] == "A" for q in qs) == 6
     runs = tmp_path / "runs"
     summaries = {}
-    for arm in ("rag", "rag-agent", "mosaix", "mosaix-direct"):
+    for arm in ("rag", "rag-agent", "mosaix", "mosaix-direct", "mosaix-preretrieval"):
         r = run("run_qa.py", "--corpus", out, "--arm", arm, "--name", f"dry-{arm}", "--dry-run", "--runs-dir", runs)
         assert r.returncode == 0, r.stderr
         summaries[arm] = json.loads((runs / f"dry-{arm}" / "summary.json").read_text(encoding="utf-8"))
         assert summaries[arm]["questions"] == 14 and summaries[arm]["sku_in_context"] == 1.0
     assert summaries["mosaix"]["C_both_values_exposed"] == 1.0
     assert summaries["mosaix-direct"]["C_both_values_exposed"] == 1.0
+    assert summaries["mosaix-preretrieval"]["C_both_values_exposed"] == 1.0
     r = run("score.py", "--corpus", out, *(runs / f"dry-{a}" for a in summaries))
     assert r.returncode == 0, r.stderr
     r = run("write_task.py", "--corpus", out, "--items", 6, "--seeds", 1, "--out", runs / "write.json")
@@ -113,3 +114,33 @@ def test_dry_run_pipeline_end_to_end(small, tmp_path):
     w = json.loads((runs / "write.json").read_text(encoding="utf-8"))["summary"]
     assert w["mosaix"]["lost_updates"]["max"] == 0 and w["mosaix"]["lost_original"]["max"] == 0
     assert w["docstore"]["hidden_contradictions"]["min"] == 6
+
+
+class FakeClient:
+    """Answers from the prompt without calling tools: records what the model was sent."""
+
+    def __init__(self):
+        self.sent = []
+
+    def chat(self, messages, tools=None):
+        from llm import Usage
+        self.sent.append((messages, tools))
+        return {"role": "assistant", "content": '{"values": [], "conflict": false}'}, Usage(100, 10, 1, 0.0, False)
+
+
+def test_preretrieval_puts_notes_in_the_first_prompt(small):
+    from agents import MosaixTools, PreRetrievalMosaix, answer
+    out, _ = small
+    if not (out / "gold" / "questions.jsonl").exists():
+        assert run("make_questions.py", "--corpus", out, "--conflicts", 8, "--agreements", 6).returncode == 0
+    q = jsonl(out / "gold" / "questions.jsonl")[0]
+    tools = MosaixTools(out / "vault")
+    pre = PreRetrievalMosaix(tools, out)
+    client = FakeClient()
+    rec = answer("mosaix-preretrieval", "llm", q, mosaix=tools, client=client, pre=pre)
+    messages, offered = client.sent[0]
+    assert messages[1]["content"].startswith("Context:\n[note: ")
+    assert q["sku"].lower() in messages[1]["content"].lower()
+    assert [t["name"] for t in offered] == [t["name"] for t in tools.tools]   # tools kept as fallback
+    assert rec["trace"][0]["tool"] == "pre_retrieval" and len(rec["trace"][0]["ids"]) == 5
+    assert rec["usage"]["calls"] == 1

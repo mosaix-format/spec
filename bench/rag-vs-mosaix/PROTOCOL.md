@@ -57,12 +57,15 @@ same layout and the same shape:
 
 ## Arms (same model, same instructions, same questions)
 
+Every arm, its prompt, tools, limits and model settings are described in [ARMS.md](ARMS.md).
+
 | arm | store | how the model reads |
 |---|---|---|
 | `rag` | chunks of the raw documents (ERP record = 1 chunk; catalogue split at 1,500 chars, 200 overlap) + embeddings | top-8 chunks with the question, one call |
 | `rag-agent` | same store | the model calls `search_documents` as often as it wants (max 8 turns) |
 | `mosaix` | the Mosaix vault | the model calls the MCP server tools `search`, `query`, `read_note`, `neighbours` (read-only, max 8 turns) |
 | `mosaix-direct` (added after the first runs, see RESULTS.md) | the Mosaix vault | note titles found in the question are read in code; one call, no agent loop |
+| `mosaix-preretrieval` (added 2026-12-11) | the Mosaix vault | the 5 notes most similar to the question are put in the prompt before the first call, as Mnemora's chat does; the read tools of `mosaix` as a fallback (max 8 turns) |
 | `files-agent` (added after the first runs, see RESULTS.md) | the raw documents, no index | the model calls generic `list_files`, `grep`, `read_file` (max 8 turns): the standard agentic flow without a knowledge layer |
 
 The system prompt tells every arm that the two sources can disagree and that disagreements must
@@ -140,6 +143,14 @@ what happens without it is the point of the comparison.
    embedding the corpus. Mosaix import = the product's measured import of the same catalogue
    ($0.40 for 238 notes, 2026-09-30, model split + metadata); the ERP import and the
    reconciliation are deterministic ($0). Prices are written in each run's manifest.
+
+**Single questions, not conversations.** Every question is answered in a conversation of its
+own: the system prompt and that question, no earlier turns. The figures hold for the first
+turn of a chat and for one-shot use (an API, an integration). Two things are not measured: the
+cost of a longer chat, where every turn sends the earlier turns again (notes and tool results
+included), and questions that refer back ("and its bend radius?"), which name no item, so
+neither title matching (`mosaix-direct`) nor a search on the last question alone is enough. A
+conversation set (dialogues of several turns with references back) would measure both.
 
 ## Rules
 

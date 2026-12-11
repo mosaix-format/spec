@@ -2,7 +2,7 @@
 
 Does a Mosaix vault, as the layer before retrieval, give agents fewer hidden contradictions,
 less write damage, more traceable answers and a lower cost per question than a standard RAG
-store built from the same documents? Protocol: [PROTOCOL.md](PROTOCOL.md). Results of the counted runs: [RESULTS.md](RESULTS.md).
+store built from the same documents? Protocol: [PROTOCOL.md](PROTOCOL.md). How each arm is built: [ARMS.md](ARMS.md). Results of the counted runs: [RESULTS.md](RESULTS.md).
 
 ## Rerun it: the public synthetic corpus
 
@@ -27,13 +27,14 @@ python run_qa.py --corpus corpus-synth --arm rag --name synth-dry-rag --dry-run
 python run_qa.py --corpus corpus-synth --arm rag-agent --name synth-dry-rag-agent --dry-run
 python run_qa.py --corpus corpus-synth --arm mosaix --name synth-dry-mosaix --dry-run
 python run_qa.py --corpus corpus-synth --arm mosaix-direct --name synth-dry-mosaix-direct --dry-run
+python run_qa.py --corpus corpus-synth --arm mosaix-preretrieval --name synth-dry-mosaix-preretrieval --dry-run
 python write_task.py --corpus corpus-synth --out runs/synth-write-dry.json
 
 # 3. counted runs (paid: your API key, your budget). Temperature 0, N >= 5 per arm
-#    (names ...-1 ... -5), GPT-6 Luna on all five arms: a low-cost model, which is what Mosaix
+#    (names ...-1 ... -5), GPT-6 Luna on all six arms: a low-cost model, which is what Mosaix
 #    is meant to work well on (#41)
 export LLM_BASE_URL=https://openrouter.ai/api/v1 LLM_API_KEY=...
-for arm in rag rag-agent mosaix mosaix-direct files-agent; do
+for arm in rag rag-agent mosaix mosaix-direct mosaix-preretrieval files-agent; do
   python run_qa.py --corpus corpus-synth --arm $arm --driver llm --model openai/gpt-6-luna \
     --embedding openai:text-embedding-3-large --price-in <$/Mtok> --price-out <$/Mtok> \
     --price-emb <$/Mtok> --name synth-luna-$arm-1 --i-have-approval
