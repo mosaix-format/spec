@@ -130,6 +130,27 @@ class Anonymizer:
         return TOKEN_RE.sub(sub, s)
 
 
+class PassThrough:
+    """The Anonymizer's interface for a corpus with nothing to hide (synthetic_corpus.py): text is
+    kept as it is. `leak_terms` (regexes) still go to the leak report, so a synthetic corpus can be
+    checked against a private list of names without that list entering the repository."""
+
+    def __init__(self, leak_terms: list[str] | None = None):
+        self.leak_terms = list(leak_terms or [])
+        self.codes: set[str] = set()
+        self.mapping: dict[str, str] = {}
+        self._used: set[str] = set()
+
+    def add_code(self, value: str) -> None:
+        pass
+
+    def add_letter_code(self, value: str) -> None:
+        pass
+
+    def text(self, s: str) -> str:
+        return s
+
+
 EMAIL_RE = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
 URL_RE = re.compile(r"(https?://\S+|www\.\S+)", re.I)
 PHONE_RE = re.compile(r"(?:\+|00)\d[\d\s().-]{7,}\d")

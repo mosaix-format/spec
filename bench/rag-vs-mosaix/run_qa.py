@@ -19,7 +19,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
-from agents import DirectMosaix, FileTools, MosaixTools, answer  # noqa: E402
+from agents import DirectMosaix, FileTools, MosaixTools, PreRetrievalMosaix, answer  # noqa: E402
 from llm import OpenAIChat, Usage  # noqa: E402
 from rag import RagIndex  # noqa: E402
 from score import load_questions, score_run  # noqa: E402
@@ -37,7 +37,8 @@ def git_state() -> tuple[str, bool]:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--corpus", type=Path, required=True)
-    ap.add_argument("--arm", choices=["rag", "rag-agent", "mosaix", "mosaix-direct", "files-agent"], required=True)
+    ap.add_argument("--arm", choices=["rag", "rag-agent", "mosaix", "mosaix-direct", "mosaix-preretrieval",
+                                         "files-agent"], required=True)
     ap.add_argument("--driver", choices=["heuristic", "llm"], default="heuristic")
     ap.add_argument("--model", default="")
     ap.add_argument("--embedding", default="tfidf", help="tfidf | openai:<model>")
@@ -69,7 +70,7 @@ def main() -> None:
     if a.limit:
         qs = qs[:a.limit]
 
-    rag = mosaix = client = direct = files = None
+    rag = mosaix = client = direct = files = pre = None
     t0 = time.time()
     import_usage = Usage()
     if a.arm.startswith("rag"):
@@ -81,6 +82,9 @@ def main() -> None:
         mosaix = MosaixTools(a.corpus / "vault")
         if a.arm == "mosaix-direct":
             direct = DirectMosaix(mosaix)
+        elif a.arm == "mosaix-preretrieval":
+            pre = PreRetrievalMosaix(mosaix, a.corpus, a.embedding)
+            import_usage = pre.import_usage
     import_seconds = time.time() - t0
     if a.driver == "llm":
         client = OpenAIChat(model=a.model)
@@ -102,7 +106,7 @@ def main() -> None:
     with (run_dir / "answers.jsonl").open("w", encoding="utf-8") as f:
         for i, q in enumerate(qs, 1):
             rec = answer(a.arm, a.driver, q, rag=rag, mosaix=mosaix, client=client, k=a.k, max_turns=a.max_turns,
-                         direct=direct, files=files)
+                         direct=direct, files=files, pre=pre)
             total.add(Usage(**{k: v for k, v in rec["usage"].items()}))
             f.write(json.dumps(rec, ensure_ascii=False) + "\n")
             f.flush()
