@@ -1,0 +1,37 @@
+name: Benchmark public corpus
+
+# Rebuilds the public synthetic corpus of the Mosaix vs RAG benchmark and checks that it is
+# byte-identical to the published one (bench/rag-vs-mosaix/corpus-public/EXPECTED.json), then
+# runs the model-free dry runs on it. No API key, no network beyond pip.
+on:
+  push:
+    paths: ['bench/rag-vs-mosaix/**', 'mosaix_mcp/**', '.github/workflows/bench-public-corpus.yml']
+  pull_request:
+    paths: ['bench/rag-vs-mosaix/**', 'mosaix_mcp/**', '.github/workflows/bench-public-corpus.yml']
+
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: bench/rag-vs-mosaix
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install numpy pytest
+      - name: Unit tests
+        run: python -m pytest -q tests
+      - name: Rebuild the corpus and compare with EXPECTED.json
+        run: python corpus-public/build_public.py --out _synth
+      - name: The vault passes the reference checker
+        run: python ../../audit_reference.py _synth/corpus/vault | tee /tmp/audit.txt && grep -q "^CONFORMANT" /tmp/audit.txt
+      - name: Dry runs (no model)
+        run: |
+          for arm in rag rag-agent mosaix mosaix-direct; do
+            python run_qa.py --corpus _synth/corpus --arm $arm --name ci-dry-$arm --dry-run --runs-dir _synth/runs
+          done
+          python write_task.py --corpus _synth/corpus --out _synth/runs/write-dry.json --seeds 1 2

@@ -171,7 +171,7 @@ def main() -> None:
         for ln in n["text"].splitlines():
             if ln.split(":", 1)[0].strip() not in ("id", "rev", "content_hash"):
                 anon.add_code(ln)
-    originals = set(anon.codes)
+    originals = set() if anon.identity else set(anon.codes)   # identity: codes are meant to stay
 
     # 3. the Mosaix vault, anonymised
     vault_out = out / "vault"

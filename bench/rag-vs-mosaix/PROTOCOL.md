@@ -26,6 +26,13 @@ the Mosaix arm costing more per answered question once its import is counted.
   family + size. Using that export is a later step; the frozen vault is what the repo holds.
 - Controls: 1,193 values both sources print the same way.
 
+- Public corpus (issue #39, 2026-12-12): `corpus-public/` generates from a seed an invented product
+  range with the same shape (two sources, catalogue by family + size, the same kinds of
+  disagreement, rounding cases, duplicate names) and runs it through the same `build_corpus.py`
+  with an identity config. 197 contradictions on 104 items; the gold set is checked against the
+  generator's own list of injected disagreements. Results on it are reported as separate rows,
+  never mixed with the private ones.
+
 The PDF -> Markdown conversion is shared by all arms and is not measured.
 
 ## Arms (same model, same instructions, same questions)
