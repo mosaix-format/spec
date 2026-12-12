@@ -54,7 +54,10 @@ def load_private(path: str | None) -> dict:
 
 class Anonymizer:
     def __init__(self, salt: str, private: dict):
-        if not salt or len(salt) < 12:
+        # identity mode: the public synthetic corpus (corpus-public/) has nothing to hide, so codes
+        # keep their invented values and no salt is needed. The rest of the pipeline is unchanged.
+        self.identity = bool(private.get("identity"))
+        if not self.identity and (not salt or len(salt) < 12):
             raise SystemExit("MOSAIX_BENCH_SALT missing or too short (>= 12 characters)")
         self.key = salt.encode("utf-8")
         self.sources = [(re.compile(rx, re.I), repl) for rx, repl in private.get("sources", [])]
@@ -120,6 +123,9 @@ class Anonymizer:
         s = EMAIL_RE.sub("[email]", s)
         s = URL_RE.sub("[url]", s)
         s = PHONE_RE.sub("[phone]", s)
+
+        if self.identity:
+            return s
 
         def sub(m: re.Match) -> str:
             tok = m.group(0)

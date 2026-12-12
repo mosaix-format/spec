@@ -1,0 +1,15 @@
+{
+ "notes_out": 2821,
+ "erp_records": 2597,
+ "conflicts": 197,
+ "conflict_skus": 104,
+ "agreements": 7021,
+ "source_sha256": "acacd1357e24b2c4605f29959d2f3e5f97677120ecd85ce4082384cc0076f985",
+ "vault_sha256": "a26adbb6de4d410844b6da35224a0abce8a2b1554ee45919b2bb236293b94d04",
+ "raw_sha256": "ab549adcb90d587d1158726ef97bccd3356e85dc50010167d821ea3118d301fe",
+ "gold_sha256": {
+  "conflicts.jsonl": "5d94cf0f1b28ab20f8853467e29bd244bdce786402e57357c959d0a24ccd8b2b",
+  "agreements.jsonl": "bcfd18a558162ebe65d299d6b663dccd0aecdf9cf5c0b69db62fdf73e9994ca1",
+  "questions.jsonl": "971876dd11245f0caf5480f517ac32395f66d26707216c4f94b498d458fafb2d"
+ }
+}

@@ -48,3 +48,24 @@ def test_splitter_bounds():
     text = "\n\n".join("para %d " % i + "x" * 400 for i in range(20))
     chunks = split_text(text, 1500, 200)
     assert all(len(c) <= 1500 for c in chunks) and len(chunks) >= 5
+
+
+def test_public_synthetic_corpus_small_scale(tmp_path):
+    """The public generator + the real build: gold set == injected disagreements, no leak, valid vault."""
+    import json
+    import os
+    import subprocess
+
+    here = Path(__file__).resolve().parent.parent
+    src, out = tmp_path / "source", tmp_path / "corpus"
+    subprocess.run([sys.executable, str(here / "corpus-public" / "generate.py"), "--out", str(src),
+                    "--scale", "0.3"], check=True, capture_output=True)
+    res = subprocess.run([sys.executable, "build_corpus.py", "--vault", str(src), "--out", str(out)], cwd=here,
+                         env={**os.environ, "MOSAIX_BENCH_PRIVATE": str(here / "corpus-public" / "config.json")},
+                         check=True, capture_output=True, text=True)
+    manifest = json.loads(res.stdout)
+    assert manifest["conflicts"] > 0 and manifest["agreements"] > 0
+    assert not manifest["leaks"]["contact_hits"]
+    sys.path.insert(0, str(here / "corpus-public"))
+    from build_public import check_gold
+    assert check_gold(src, out) == []

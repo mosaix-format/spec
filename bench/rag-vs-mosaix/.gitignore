@@ -3,3 +3,5 @@ corpus/
 runs/
 _cache/
 __pycache__/
+# the public synthetic corpus is rebuilt from corpus-public/ (byte-identical, see EXPECTED.json)
+_synth/

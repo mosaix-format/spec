@@ -1,0 +1,10 @@
+{
+ "_note": "Public config of the synthetic corpus: nothing is pseudonymised (identity), the source keys are the ones the generator writes.",
+ "identity": true,
+ "sources": [],
+ "brands": {},
+ "extra_codes": [],
+ "leak_terms": [],
+ "erp_source_key": "ERPlink",
+ "catalogue_source_key": "catalogo PDF industrie 09-2022"
+}
