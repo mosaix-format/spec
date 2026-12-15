@@ -310,7 +310,12 @@ This is reported next to the paid results.
   - committed code only;
   - a run name is used once;
   - interrupted runs are kept and renamed `-aborted`;
-  - paid runs need the owner's approval of an exact amount.
+  - paid runs need the owner's approval of an exact amount;
+  - reasoning is set, not left to the provider: `LLM_REASONING` (`off`, or an effort `low`,
+    `medium`, `high`) goes into the request and the manifest, and every call records the
+    reasoning tokens the provider reports (part of the output tokens). Added 2026-12-15, after a
+    local reasoning model spent its whole output limit thinking: earlier API runs (Luna) sent
+    nothing and did not record them, so whether they reasoned is not known.
 - **Cost**: estimated from the dry runs and presented before any paid run.
 - **Local runs** (`local_runs.py`, added 2026-12-12): the same cells answered by Claude Code
   subagents (Sonnet 5.5, Opus 5.5, Fable 5.2) on the owner's plan, with no API spend. `export`

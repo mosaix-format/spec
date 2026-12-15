@@ -26,6 +26,7 @@ class Usage:
     calls: int = 0
     seconds: float = 0.0
     estimated: bool = False
+    reasoning_tokens: int = 0     # part of output_tokens: what the model spent thinking
 
     def add(self, other: "Usage") -> None:
         self.input_tokens += other.input_tokens
@@ -33,13 +34,15 @@ class Usage:
         self.calls += other.calls
         self.seconds += other.seconds
         self.estimated = self.estimated or other.estimated
+        self.reasoning_tokens += other.reasoning_tokens
 
     def cost(self, price_in: float, price_out: float) -> float:
         return self.input_tokens / 1e6 * price_in + self.output_tokens / 1e6 * price_out
 
     def as_dict(self) -> dict:
         return {"input_tokens": self.input_tokens, "output_tokens": self.output_tokens,
-                "calls": self.calls, "seconds": round(self.seconds, 2), "estimated": self.estimated}
+                "calls": self.calls, "seconds": round(self.seconds, 2), "estimated": self.estimated,
+                "reasoning_tokens": self.reasoning_tokens}
 
 
 def estimate_tokens(text: str) -> int:
@@ -55,12 +58,17 @@ class OpenAIChat:
     temperature: float = 0.0
     max_tokens: int = 1200
     retries: int = 4
+    # LLM_REASONING: empty = the provider's default (not sent); off = reasoning disabled;
+    # low, medium, high = that effort (OpenRouter's `reasoning` parameter). Recorded in the manifest.
+    reasoning: str = field(default_factory=lambda: os.environ.get("LLM_REASONING", ""))
 
     def chat(self, messages: list[dict], tools: list[dict] | None = None) -> tuple[dict, Usage]:
         if not self.api_key:
             raise SystemExit("LLM_API_KEY is not set")
         body = {"model": self.model, "messages": messages, "temperature": self.temperature,
                 "max_tokens": self.max_tokens}
+        if self.reasoning:
+            body["reasoning"] = {"enabled": False} if self.reasoning == "off" else {"effort": self.reasoning}
         if tools:
             body["tools"] = [{"type": "function", "function": {
                 "name": t["name"], "description": t.get("description", ""),
@@ -88,7 +96,8 @@ class OpenAIChat:
                     continue
                 raise SystemExit(f"LLM network error: {e}")
         u = resp.get("usage") or {}
-        usage = Usage(u.get("prompt_tokens", 0), u.get("completion_tokens", 0), 1, time.time() - t0)
+        usage = Usage(u.get("prompt_tokens", 0), u.get("completion_tokens", 0), 1, time.time() - t0,
+                      reasoning_tokens=(u.get("completion_tokens_details") or {}).get("reasoning_tokens") or 0)
         return resp["choices"][0]["message"], usage
 
 

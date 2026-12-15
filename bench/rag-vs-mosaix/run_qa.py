@@ -95,7 +95,8 @@ def main() -> None:
 
     run_dir.mkdir(parents=True)
     manifest = {
-        "name": a.name, "arm": a.arm, "driver": a.driver, "model": a.model, "embedding": a.embedding,
+        "name": a.name, "arm": a.arm, "driver": a.driver, "model": a.model,
+        "reasoning": client.reasoning if client else None, "embedding": a.embedding,
         "k": a.k, "max_turns": a.max_turns, "prices_per_mtok": {"in": a.price_in, "out": a.price_out,
                                                                  "emb": a.price_emb},
         "commit": commit, "dirty": dirty, "dry_run": a.dry_run,
