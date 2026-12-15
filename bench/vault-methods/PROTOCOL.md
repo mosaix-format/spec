@@ -362,6 +362,47 @@ This is reported next to the paid results.
   - `local_models.py` answers an exported chain cell with a local model (the model ladder);
   - `tests/` runs everything on a small synthetic corpus with a scripted model: no network.
 
+## 6b. The first paid round, revised (2026-12-15, before any paid run)
+
+The round of section 6 was planned before the local runs. These showed three things that
+change what a paid round should measure, so it is revised here, before it is run:
+
+- with fixed fields (A1) Mosaix is read without its schema; the owner decided that each
+  methodology is run as it works, Mosaix with its own native features (level A3);
+- on single questions the zero-cost check and the subagents agree: every methodology puts the
+  values in front of the model, and values, conflicts, comparisons and provenance reach 100%
+  in every cell with Sonnet. The differences appeared on sources and filters, which only the
+  schema chains ask;
+- whether the model reasons changes the result and the time (section 6, run rules), and the
+  model ladder confounds reasoning with size.
+
+**Questions** (fixed now, before the results):
+
+- **H9 (primary): a cheap model and the schema.** With GPT-6 Luna, Mosaix with its schema (A3)
+  has `turn_ok` at least as high as Basic Memory as it is, on the fresh schema chains. Reported
+  with the per-kind outcomes; F (filter) and S (sources) are where a difference is expected.
+- **H10: reasoning.** The same comparison with Luna's reasoning off and on (`LLM_REASONING`):
+  whether reasoning helps Mosaix more than Basic Memory (the difference of the differences).
+  Descriptive.
+- **H1 on chains (descriptive).** Mosaix with its schema against the honest Markdown vault
+  (M2): the same quality, and the context of the last turn and the input tokens of each.
+
+**Cells**: the fresh schema chain set (`questions-schema-chains-fresh.jsonl`, 4 chains × 40
+turns), vaults `vaults-synth-2`, self-search through `local_models.py` with the OpenRouter
+endpoint (the same tool, search code and scoring as the local ladder):
+
+| cell | reasoning off | reasoning on |
+|---|---|---|
+| BM fields (as it is) | yes | yes |
+| MX schema (A3) | yes | yes |
+| M2 (whole Markdown notes) | yes | no: the most expensive cell, a control for H1 only |
+
+**Repetitions**: 1 (the 160 turns of each cell are the sample); every number is descriptive.
+**Budget**: one cap for the round, approved by the owner before it starts; each cell gets the
+cap minus what is spent, and stops between turns when it passes it (`--budget`, `--spent`).
+**Postponed**: the A1 round on single questions of section 6 (H1 as first fixed, H1b, H2, H5,
+H6, H3, H8 on single questions) is not run now; its hypotheses stand for a later round.
+
 ## 7. Phase 2: updates (not in the first round)
 
 A third source arrives: a 2027 ERP export that changes some values and confirms others. Each

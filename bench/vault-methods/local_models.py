@@ -37,6 +37,24 @@ NOTE = ("Here the search command is the tool vault_search: call it with the comm
         "the instructions ask for.")
 
 
+class BudgetReached(Exception):
+    pass
+
+
+class Meter:
+    """What a paid run has spent (prices per million tokens); past the cap the run stops."""
+    def __init__(self, price_in: float, price_out: float, cap: float, spent: float = 0.0):
+        self.price_in, self.price_out, self.cap, self.spent = price_in, price_out, cap, spent
+
+    def add(self, u) -> None:
+        self.spent += u.input_tokens / 1e6 * self.price_in + u.output_tokens / 1e6 * self.price_out
+
+    def check(self) -> None:
+        """Called before each turn: a turn is never cut in half."""
+        if self.cap and self.spent >= self.cap:
+            raise BudgetReached(f"budget reached: {self.spent:.4f} of {self.cap}")
+
+
 def tool_for(schema: bool) -> dict:
     props = {"turn": {"type": "string", "description": "the turn id, e.g. sd01-t03"},
              "query": {"type": "string", "description": "item name or code (words to search)"}}
@@ -75,14 +93,27 @@ def answer_json(text: str, tid: str) -> dict:
     return {"id": tid, "reply": text}
 
 
-def run_chain(task: dict, cell: Path, client: OpenAIChat, schema: bool, log, suffix: str = "") -> dict:
+def run_chain(task: dict, cell: Path, client: OpenAIChat, schema: bool, log, suffix: str = "",
+              meter: Meter | None = None, tot: dict | None = None) -> dict:
     """suffix ends every user message: "/no_think" turns a Qwen3 model's reasoning off."""
     d = Path(task["dir"])
     head = (d / "t01.md").read_text(encoding="utf-8").split("# Turn 1")[0].strip()
     msgs = [{"role": "system", "content": head + "\n\n" + NOTE}]
     tools = [tool_for(schema)]
-    tot = {"model_calls": 0, "input": 0, "output": 0, "tool_calls": 0, "seconds": 0.0, "errors": 0, "nudges": 0}
+    tot = tot if tot is not None else {}
+    tot.update({"model_calls": 0, "input": 0, "output": 0, "reasoning_tokens": 0, "tool_calls": 0,
+                "seconds": 0.0, "errors": 0, "nudges": 0})
+
+    def count(u) -> None:
+        if u:
+            tot["input"] += u.input_tokens
+            tot["output"] += u.output_tokens
+            tot["reasoning_tokens"] += u.reasoning_tokens
+            if meter:
+                meter.add(u)
     for n in range(1, task["turns"] + 1):
+        if meter:
+            meter.check()
         text = (d / f"t{n:02d}.md").read_text(encoding="utf-8")
         turn = text.split(f"# Turn {n}", 1)[1].strip()
         tid = re.search(r"Turn id: (\S+)", turn).group(1)
@@ -102,14 +133,12 @@ def run_chain(task: dict, cell: Path, client: OpenAIChat, schema: bool, log, suf
             dt = time.time() - t0
             tot["model_calls"] += 1
             tot["seconds"] += dt
-            if u:
-                tot["input"] += u.input_tokens
-                tot["output"] += u.output_tokens
             calls = msg.get("tool_calls") or []
             log({"event": "model_call", "turn": tid, "seconds": round(dt, 2),
-                 "usage": {"input": u.input_tokens, "output": u.output_tokens} if u else None,
+                 "usage": {"input": u.input_tokens, "output": u.output_tokens, "reasoning": u.reasoning_tokens} if u else None,
                  "text": msg.get("content"), "reasoning_chars": len(msg.get("reasoning_content") or ""),
                  "tool_calls": [c["function"] for c in calls]})
+            count(u)
             msgs.append({k2: v for k2, v in msg.items() if k2 in ("role", "content", "tool_calls")})
             if not calls:
                 reply = msg.get("content") or ""
@@ -130,10 +159,8 @@ def run_chain(task: dict, cell: Path, client: OpenAIChat, schema: bool, log, suf
                     msg, u = {"role": "assistant", "content": ""}, None
                 tot["model_calls"] += 1
                 tot["seconds"] += time.time() - t0
-                if u:
-                    tot["input"] += u.input_tokens
-                    tot["output"] += u.output_tokens
-                log({"event": "model_call", "turn": tid, "usage": {"input": u.input_tokens, "output": u.output_tokens} if u else None,
+                count(u)
+                log({"event": "model_call", "turn": tid, "usage": {"input": u.input_tokens, "output": u.output_tokens, "reasoning": u.reasoning_tokens} if u else None,
                      "text": msg.get("content"), "reasoning_chars": len(msg.get("reasoning_content") or ""), "tool_calls": []})
                 msgs.append({"role": "assistant", "content": msg.get("content") or ""})
                 reply = msg.get("content") or ""
@@ -162,6 +189,12 @@ def main() -> None:
     ap.add_argument("--base-url", default="http://localhost:1234/v1")
     ap.add_argument("--max-tokens", type=int, default=8192)
     ap.add_argument("--chains", default="", help="comma separated chain ids; default all")
+    ap.add_argument("--price-in", type=float, default=0.0, help="per million input tokens (paid runs)")
+    ap.add_argument("--price-out", type=float, default=0.0, help="per million output tokens (paid runs)")
+    ap.add_argument("--budget", type=float, default=0.0, help="cap in USD for this call: no new turn past it")
+    ap.add_argument("--spent", type=float, default=0.0, help="already spent of the cap (a round of several calls)")
+    ap.add_argument("--i-have-approval", action="store_true",
+                    help="a paid run (a server not on this machine) needs the owner's approval of the amount")
     ap.add_argument("--no-think", action="store_true",
                     help="end every user message with /no_think (Qwen3): the same model without reasoning")
     a = ap.parse_args()
@@ -169,7 +202,16 @@ def main() -> None:
     if not meta.get("self_search"):
         raise SystemExit("export the cell with --self-search")
     schema = meta["access"] == "schema"
-    client = OpenAIChat(a.model, base_url=a.base_url, api_key="local", max_tokens=a.max_tokens)
+    local = any(h in a.base_url for h in ("localhost", "127.0.0.1"))
+    if not local:
+        if not a.i_have_approval:
+            raise SystemExit("a paid run needs --i-have-approval: the owner approves the amount first")
+        if not (a.price_in and a.price_out and a.budget):
+            raise SystemExit("a paid run needs --price-in, --price-out and --budget")
+    client = OpenAIChat(a.model, base_url=a.base_url, max_tokens=a.max_tokens,
+                        **({"api_key": "local"} if local else {}))      # paid: LLM_API_KEY from the environment
+    meter = None if local else Meter(a.price_in, a.price_out, a.budget, a.spent)
+    stopped = None
     want = {c for c in a.chains.split(",") if c}
     usage = []
     for task in meta["tasks"]:
@@ -183,13 +225,22 @@ def main() -> None:
                 f.write(json.dumps({"t": round(time.time(), 2), **ev}, ensure_ascii=False) + "\n")
                 f.flush()
             t0 = time.time()
-            tot = run_chain(task, a.export.resolve(), client, schema, log, "\n/no_think" if a.no_think else "")
-        tot.update(chain=d.name, model=a.model, wall_seconds=round(time.time() - t0, 1))
+            tot = {}
+            try:
+                run_chain(task, a.export.resolve(), client, schema, log, "\n/no_think" if a.no_think else "", meter, tot)
+            except BudgetReached as exc:
+                stopped = str(exc)
+                log({"event": "stopped", "reason": stopped})
+        tot.update(chain=d.name, model=a.model, wall_seconds=round(time.time() - t0, 1), stopped=stopped)
         (d / "usage.json").write_text(json.dumps(tot, indent=1), encoding="utf-8")
         usage.append(tot)
         print(json.dumps(tot))
+        if stopped:
+            break
     (a.export / f"usage-{re.sub(r'[^A-Za-z0-9.-]+', '_', a.model)}.json").write_text(
-        json.dumps({"model": a.model, "base_url": a.base_url, "no_think": a.no_think, "chains": usage}, indent=1), encoding="utf-8")
+        json.dumps({"model": a.model, "base_url": a.base_url, "no_think": a.no_think, "reasoning": client.reasoning,
+                    "prices_per_mtok": {"in": a.price_in, "out": a.price_out}, "budget": a.budget,
+                    "spent": round(meter.spent, 4) if meter else 0.0, "stopped": stopped, "chains": usage}, indent=1), encoding="utf-8")
 
 
 if __name__ == "__main__":
