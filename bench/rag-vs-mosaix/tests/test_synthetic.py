@@ -99,7 +99,7 @@ def test_dry_run_pipeline_end_to_end(small, tmp_path):
     assert sum(q["kind"] == "C" for q in qs) == 8 and sum(q["kind"] == "A" for q in qs) == 6
     runs = tmp_path / "runs"
     summaries = {}
-    for arm in ("rag", "rag-agent", "mosaix", "mosaix-direct", "mosaix-preretrieval"):
+    for arm in ("rag", "rag-agent", "mosaix", "mosaix-direct", "mosaix-preretrieval", "mosaix-pipeline"):
         r = run("run_qa.py", "--corpus", out, "--arm", arm, "--name", f"dry-{arm}", "--dry-run", "--runs-dir", runs)
         assert r.returncode == 0, r.stderr
         summaries[arm] = json.loads((runs / f"dry-{arm}" / "summary.json").read_text(encoding="utf-8"))
@@ -124,7 +124,7 @@ class FakeClient:
 
     def chat(self, messages, tools=None):
         from llm import Usage
-        self.sent.append((messages, tools))
+        self.sent.append((list(messages), tools))
         return {"role": "assistant", "content": '{"values": [], "conflict": false}'}, Usage(100, 10, 1, 0.0, False)
 
 
@@ -144,3 +144,87 @@ def test_preretrieval_puts_notes_in_the_first_prompt(small):
     assert [t["name"] for t in offered] == [t["name"] for t in tools.tools]   # tools kept as fallback
     assert rec["trace"][0]["tool"] == "pre_retrieval" and len(rec["trace"][0]["ids"]) == 5
     assert rec["usage"]["calls"] == 1
+
+
+class FakeQueryClient(FakeClient):
+    """The query agent's call returns a search_notes tool call naming the item; the answer agent's, a reply."""
+
+    def __init__(self, sku):
+        super().__init__()
+        self.sku = sku
+
+    def chat(self, messages, tools=None):
+        from llm import Usage
+        self.sent.append((list(messages), tools))
+        if tools and tools[0]["name"] == "search_notes":
+            args = json.dumps({"query": self.sku, "question": f"What is the weight of {self.sku}?"})
+            return ({"role": "assistant", "content": None, "tool_calls": [
+                {"id": "c1", "type": "function", "function": {"name": "search_notes", "arguments": args}}]},
+                    Usage(50, 20, 1, 0.0, False))
+        return {"role": "assistant", "content": '{"values": [], "conflict": false}'}, Usage(100, 10, 1, 0.0, False)
+
+
+def ensure_questions(out):
+    if not (out / "gold" / "questions.jsonl").exists():
+        assert run("make_questions.py", "--corpus", out, "--conflicts", 8, "--agreements", 6).returncode == 0
+    if not (out / "gold" / "questions-followup.jsonl").exists():
+        r = run("make_variants.py", "--corpus", out)
+        assert r.returncode == 0, r.stderr
+
+
+def test_variants_keep_ids_and_gold(small):
+    out, _ = small
+    ensure_questions(out)
+    base = {q["id"]: q for q in jsonl(out / "gold" / "questions.jsonl")}
+    vague = jsonl(out / "gold" / "questions-vague.jsonl")
+    follow = jsonl(out / "gold" / "questions-followup.jsonl")
+    assert len(follow) == len(base) and vague
+    for q in vague + follow:
+        assert q["gold"] == base[q["id"]]["gold"] and q["sku"] not in q["question"]
+    for q in follow:
+        assert q["sku"] in q["history"][0]["content"] and q["history"][1]["role"] == "assistant"
+    assert run("make_variants.py", "--corpus", out).returncode != 0          # frozen
+
+
+def test_pipeline_rewrites_then_answers_without_history(small):
+    from agents import MosaixTools, PipelineMosaix, PreRetrievalMosaix, answer
+    out, _ = small
+    ensure_questions(out)
+    q = jsonl(out / "gold" / "questions-followup.jsonl")[0]
+    tools = MosaixTools(out / "vault")
+    pipe = PipelineMosaix(PreRetrievalMosaix(tools, out))
+    client = FakeQueryClient(q["sku"])
+    rec = answer("mosaix-pipeline", "llm", q, mosaix=tools, client=client, pipe=pipe)
+    (m1, t1), (m2, t2) = client.sent
+    assert [t["name"] for t in t1] == ["search_notes"]                      # the query agent: one tool
+    assert m1[1:3] == q["history"] and m1[-1]["content"] == q["question"]   # it sees the conversation
+    assert t2 is None and len(m2) == 2                                      # the answer agent: no tools, no history
+    assert m2[1]["content"].startswith("Context:\n[note: ") and q["sku"] in m2[1]["content"]
+    assert m2[1]["content"].endswith(f"Question: What is the weight of {q['sku']}?")
+    assert rec["usage"]["calls"] == 2 and rec["trace"][0]["args"]["query"] == q["sku"]
+
+
+def test_pipeline_without_tool_call_searches_the_question(small):
+    from agents import MosaixTools, PipelineMosaix, PreRetrievalMosaix, answer
+    out, _ = small
+    ensure_questions(out)
+    q = jsonl(out / "gold" / "questions-vague.jsonl")[0]
+    tools = MosaixTools(out / "vault")
+    pipe = PipelineMosaix(PreRetrievalMosaix(tools, out))
+    rec = answer("mosaix-pipeline", "llm", q, mosaix=tools, client=FakeClient(), pipe=pipe)
+    assert rec["trace"][0]["fallback"] is True and rec["usage"]["calls"] == 2
+
+
+def test_dry_runs_on_the_variant_sets(small, tmp_path):
+    out, _ = small
+    ensure_questions(out)
+    for qset in ("vague", "followup"):
+        for arm in ("mosaix-direct", "mosaix-preretrieval", "mosaix-pipeline"):
+            r = run("run_qa.py", "--corpus", out, "--arm", arm, "--questions", qset, "--name", f"{qset}-{arm}",
+                    "--dry-run", "--runs-dir", tmp_path)
+            assert r.returncode == 0, r.stderr
+            m = json.loads((tmp_path / f"{qset}-{arm}" / "manifest.json").read_text(encoding="utf-8"))
+            assert m["question_set"] == qset
+    s = lambda n: json.loads((tmp_path / n / "summary.json").read_text(encoding="utf-8"))
+    assert s("followup-mosaix-pipeline")["C_both_values_exposed"] == 1.0
+    assert s("followup-mosaix-direct")["C_both_values_exposed"] == 0.0     # nothing to link the title to

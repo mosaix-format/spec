@@ -1,6 +1,6 @@
 # How each arm is built
 
-This page describes the six arms of the benchmark exactly as the code runs them
+This page describes the seven arms of the benchmark exactly as the code runs them
 (`agents.py`, `rag.py`, `llm.py`), so a reader can check what each arm gets and rebuild it
 elsewhere. The protocol and the rules are in [PROTOCOL.md](PROTOCOL.md); the results in
 [RESULTS.md](RESULTS.md).
@@ -13,8 +13,9 @@ elsewhere. The protocol and the rules are in [PROTOCOL.md](PROTOCOL.md); the res
 | `mosaix` | the Mosaix vault | the MCP server's read tools `search`, `query`, `read_note`, `neighbours` | up to 9 |
 | `mosaix-direct` | the Mosaix vault | the notes whose titles appear in the question, read in code | 1 |
 | `mosaix-preretrieval` | the Mosaix vault | the 5 notes most similar to the question, put in the prompt before the first call; the read tools of `mosaix` as a fallback | 1 to 9 |
+| `mosaix-pipeline` | the Mosaix vault | a query agent writes the search, the code reads the notes found, an answer agent answers from them | 2 |
 
-The two RAG arms and `files-agent` read only what the two sources give (`raw/`). The three Mosaix
+The two RAG arms and `files-agent` read only what the two sources give (`raw/`). The four Mosaix
 arms read only the vault (`vault/`), which the Mosaix import built from the same two sources.
 No arm sees the gold set.
 
@@ -27,7 +28,7 @@ are sent as native function definitions (`tools`, type `function`); the model mu
 through the API's tool-calling mechanism. A model that writes the call as text instead of making
 it gets no tool result.
 
-**System prompt**, the same for all six arms:
+**System prompt**, the same for all seven arms:
 
 ```text
 You answer questions about an industrial product range.
@@ -183,6 +184,43 @@ starts from the notes instead of spending turns finding them (`PreRetrievalMosai
   that mention words of the question, list questions get the summaries of a note's children,
   and a weak best match makes the context say so. These matter little on this corpus, whose
   notes are short (one item each) and whose questions name the item.
+
+## `mosaix-pipeline`: one agent per operation
+
+The approach of SLIM (the runtime behind Mnemora): each step gets a fresh, minimal context and
+only the tool it needs, and the code, not a model, decides the order (`PipelineMosaix`).
+
+1. **Query agent.** It sees the conversation (earlier turns and the last question) and has one
+   tool, `search_notes(query, question)`. Its own prompt:
+
+   ```text
+   You prepare a search in a product knowledge vault: one note per item, family,
+   catalogue page and standard. Do not answer the question. Call search_notes once, with:
+   - query: the words that identify what the person asks about (item name or code, family, size);
+   - question: the person's last question rewritten to stand alone, naming what it is about.
+   ```
+
+   One call. Its tool call is not answered: the code takes the arguments. If the model makes no
+   tool call, the code searches the last question as it is.
+2. **Code.** It searches the notes with `query`, on the same index as `mosaix-preretrieval`
+   (every whole note embedded, top 5), and reads them with `read_note`. No model.
+3. **Answer agent.** It sees the system prompt shared by all arms, the 5 notes and the rewritten
+   question. No tools and no history: the conversation reached it through the rewritten question.
+
+Two calls per question, neither of which carries the other's messages. What it adds to
+`mosaix-preretrieval`: the search is written by a model that has read the conversation, so a
+question that names no item ("and its bend radius?") still finds the item named earlier. What it
+cannot do: search again. If the query agent writes a wrong search, the answer agent has no tool
+to recover and says it found nothing.
+
+## Question sets and conversations
+
+`run_qa.py --questions` picks one of three sets of the same questions (`make_variants.py`):
+`direct` names the item, `vague` describes it by family, size and packaging, `followup` is the
+last turn of a conversation whose first turn named it. With `followup`, every arm sends the two
+earlier turns to its model, before the question; the searches done in code (`rag`,
+`mosaix-direct`, `mosaix-preretrieval`) use the last question only, as a chat does. Only the query
+agent of `mosaix-pipeline` rewrites the question, and its answer agent gets no history.
 
 ## Which models can run which arm
 

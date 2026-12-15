@@ -18,15 +18,24 @@ import statistics
 from pathlib import Path
 
 
+# a number with an optional trailing unit, as models often write it: "180 mm", "1.01 kg/m", "210 °C"
+NUMBER_UNIT = re.compile(r"\s*(-?\d+(?:[.,]\d+)?)\s*(?:[a-zA-Z°%][a-zA-Z°%/²]*)?\s*")
+
+
+def _bare(v) -> str:
+    m = NUMBER_UNIT.fullmatch(str(v))
+    return m.group(1) if m else str(v).strip()
+
+
 def _num(v) -> float | None:
     try:
-        return float(str(v).strip().replace(",", "."))
+        return float(_bare(v).replace(",", "."))
     except ValueError:
         return None
 
 
 def _dec(v) -> int:
-    m = re.search(r"[.,](\d+)$", str(v).strip())
+    m = re.search(r"[.,](\d+)$", _bare(v))
     return len(m.group(1)) if m else 0
 
 
@@ -107,13 +116,24 @@ def summarize(rows: list[dict], driver: str) -> dict:
     return s
 
 
-def load_questions(corpus: Path) -> dict[str, dict]:
+QUESTION_SETS = ("direct", "vague", "followup")
+
+
+def questions_file(corpus: Path, qset: str = "direct") -> Path:
+    """The direct set (gold/questions.jsonl) or one of make_variants.py's (questions-<set>.jsonl)."""
+    return corpus / "gold" / ("questions.jsonl" if qset == "direct" else f"questions-{qset}.jsonl")
+
+
+def load_questions(corpus: Path, qset: str = "direct") -> dict[str, dict]:
     return {q["id"]: q for q in (json.loads(x) for x in
-                                 (corpus / "gold" / "questions.jsonl").read_text(encoding="utf-8").splitlines())}
+                                 questions_file(corpus, qset).read_text(encoding="utf-8").splitlines())}
 
 
 def score_run(corpus: Path, run_dir: Path) -> dict:
-    qs = load_questions(corpus)
+    manifest = run_dir / "manifest.json"
+    qset = json.loads(manifest.read_text(encoding="utf-8")).get("question_set", "direct") \
+        if manifest.exists() else "direct"
+    qs = load_questions(corpus, qset)
     recs = [json.loads(x) for x in (run_dir / "answers.jsonl").read_text(encoding="utf-8").splitlines()]
     driver = recs[0]["driver"] if recs else "llm"
     f = score_exposure if driver == "heuristic" else score_answer

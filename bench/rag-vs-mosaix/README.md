@@ -28,13 +28,17 @@ python run_qa.py --corpus corpus-synth --arm rag-agent --name synth-dry-rag-agen
 python run_qa.py --corpus corpus-synth --arm mosaix --name synth-dry-mosaix --dry-run
 python run_qa.py --corpus corpus-synth --arm mosaix-direct --name synth-dry-mosaix-direct --dry-run
 python run_qa.py --corpus corpus-synth --arm mosaix-preretrieval --name synth-dry-mosaix-preretrieval --dry-run
+python run_qa.py --corpus corpus-synth --arm mosaix-pipeline --name synth-dry-mosaix-pipeline --dry-run
+# the same questions, asked without the item's name (vague) or as a chat's last turn (followup)
+python make_variants.py --corpus corpus-synth
+python run_qa.py --corpus corpus-synth --arm mosaix-pipeline --questions followup --name synth-dry-followup-mosaix-pipeline --dry-run
 python write_task.py --corpus corpus-synth --out runs/synth-write-dry.json
 
 # 3. counted runs (paid: your API key, your budget). Temperature 0, N >= 5 per arm
-#    (names ...-1 ... -5), GPT-6 Luna on all six arms: a low-cost model, which is what Mosaix
+#    (names ...-1 ... -5), GPT-6 Luna on all seven arms: a low-cost model, which is what Mosaix
 #    is meant to work well on (#41)
 export LLM_BASE_URL=https://openrouter.ai/api/v1 LLM_API_KEY=...
-for arm in rag rag-agent mosaix mosaix-direct mosaix-preretrieval files-agent; do
+for arm in rag rag-agent mosaix mosaix-direct mosaix-preretrieval mosaix-pipeline files-agent; do
   python run_qa.py --corpus corpus-synth --arm $arm --driver llm --model openai/gpt-6-luna \
     --embedding openai:text-embedding-3-large --price-in <$/Mtok> --price-out <$/Mtok> \
     --price-emb <$/Mtok> --name synth-luna-$arm-1 --i-have-approval
