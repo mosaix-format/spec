@@ -211,6 +211,15 @@ the corpus) and **filter** (which items of a family, six items at least, have an
 a threshold; gold from the ERP API records, checked against both vaults). A family question may
 use 12 searches in every cell.
 
+**What reaches the model (2026-12-16).** Records and JSON stay for queries and extraction; the
+model is sent text (`--render`, recorded in the export and the manifest; `json` is how the runs
+before this date printed rows). A search without `--fields` reads the notes found directly: the
+body, then `status`, the source, the catalogues and, only where the sources disagree, each value
+with its source; every other field is reached only by naming it. With `--fields` or `--where`,
+one line per note, each value next to its field name, title and path included. The notes
+themselves are not changed. Comparison and filter turns of new sets ask for the item's *name*:
+in the vault `code` is the ERP code (sets frozen before this date say "code").
+
 ### Agent (secondary)
 
 The same model with two generic tools, `search(query)` and `read_note(path)`, at most 8 turns.

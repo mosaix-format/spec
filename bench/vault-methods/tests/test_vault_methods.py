@@ -312,3 +312,22 @@ def test_sources_and_filter_scoring():
     extra = score_filter(f, {**u, "answer": {"values": [{"value": "A-1"}, {"value": "A-3"}]}})
     assert exact["outcome"] == "correct" and exact["recall"] == 1.0
     assert extra["outcome"] == "wrong" and extra["recall"] == 0.5 and extra["precision"] == 0.5
+
+
+def test_mosaix_rows_reach_the_model_as_text():
+    from vaultread import mx_rows
+    rows = [{"path": "notes/item/A1.md", "title": "X-08", "status": "to-confirm", "working_pressure_bar": 275,
+             "values_by_source": {"Weight (kg/m)": {"ERP API": "0.61", "catalogue 2022": "0.56"}}},
+            {"path": "notes/item/B2.md", "title": "X-12", "status": "sourced", "cataloghi": ["catalogue 2022"],
+             "summary": None}]
+    lines = mx_rows(rows).splitlines()
+    assert lines[0] == ("title X-08 · path notes/item/A1.md · status to-confirm · working_pressure_bar 275 · "
+                        "values_by_source Weight (kg/m) — ERP API 0.61; catalogue 2022 0.56")
+    assert lines[1] == "title X-12 · path notes/item/B2.md · status sourced · cataloghi catalogue 2022"
+    text = mx_rows(rows, "table")
+    assert text.splitlines()[0] == "note | status | working_pressure_bar | values_by_source | cataloghi"
+    assert "X-08 [notes/item/A1.md] | to-confirm | 275 | Weight (kg/m) — ERP API 0.61; catalogue 2022 0.56 | " in text
+    assert "X-12 [notes/item/B2.md] | sourced |  |  | catalogue 2022" in text
+    assert "{" not in text and '"' not in text
+    assert mx_rows(rows, "json").splitlines()[0].startswith('{"path": "notes/item/A1.md"')
+    assert mx_rows([]) == ""

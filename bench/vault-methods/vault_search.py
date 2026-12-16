@@ -15,8 +15,10 @@ lets the model choose what it reads, with the Mosaix query (RFC 0002):
   python vault_search.py --cell <dir> --turn sc01-t07 --where "<one-line query>" --fields "..."
 
 --query searches the text as every cell does (top 5) and reads the fields named of the notes
-found; --where filters the notes with the query (30 at most). The rows are printed as the fixed
-Mosaix read prints them, one JSON object per note, so the only change is what the model asks.
+found; --where filters the notes with the query (30 at most). The rows are printed as text
+(vaultread.mx_rows; JSON in exports made before 2026-12-15). Without --fields a note found is read
+directly: its body, with status, source, catalogues and any conflict (vaultread.mx_lite); the
+other metadata are reached only by naming them in --fields.
 """
 from __future__ import annotations
 
@@ -42,25 +44,28 @@ def main() -> None:
     ap.add_argument("--where", default="", help="schema cells: a one-line Mosaix query instead of --query")
     a = ap.parse_args()
     from run_vault import VaultReader
-    from vaultread import ATTRIBUTES
+    from vaultread import ATTRIBUTES, mx_lite, mx_rows
     meta = json.loads((a.cell / "export.json").read_text(encoding="utf-8"))
     attr = a.attribute.strip() if a.attribute.strip() in ATTRIBUTES else None
     schema = meta["access"] == "schema"
     if not (a.query.strip() or (schema and a.where.strip())):
         raise SystemExit("--query is required" + (" (or --where)" if schema else ""))
+    render = meta.get("render", "json")            # exports before the text render printed JSON
     vr = VaultReader(Path(meta["vaults"]) / meta["vault"], Path(meta["corpus"]), meta["vault"],
-                     "fields" if schema else meta["access"])
+                     "fields" if schema else meta["access"], render=render)
     fields = [f.strip() for f in a.fields.split(",") if f.strip() and f.strip() not in ("path", "title")]
     error = None
     if schema:
         try:
+            lite = render != "json" and not fields           # a note read directly: body + lite fields
             if a.where.strip():
-                rows = vr.reader.v.query(a.where, fields=fields, limit=WHERE_LIMIT)
+                rows = vr.reader.v.query(a.where, fields=fields or (["status"] if lite else []), limit=WHERE_LIMIT)
+                ctx = mx_rows(rows, render)
             else:
                 hits, _ = vr.index.search(a.query, vr.top)
-                rows = vr.reader.v.query({"paths": [Path(h["id"]).stem for h in hits]}, fields=fields)
-            ctx = "\n".join(json.dumps({k: v for k, v in r.items() if v not in (None, "", [], {})},
-                                       ensure_ascii=False, default=str) for r in rows)
+                stems = [Path(h["id"]).stem for h in hits]
+                ctx = mx_lite(vr.reader.v, vr.vault, stems) if lite else \
+                    mx_rows(vr.reader.v.query({"paths": stems}, fields=fields), render)
         except Exception as exc:                      # a query the model wrote wrong: say so, as the CLI does
             error = f"{type(exc).__name__}: {exc}"
             ctx = ""

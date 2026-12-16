@@ -240,7 +240,8 @@ def main() -> None:
     (a.export / f"usage-{re.sub(r'[^A-Za-z0-9.-]+', '_', a.model)}.json").write_text(
         json.dumps({"model": a.model, "base_url": a.base_url, "no_think": a.no_think, "reasoning": client.reasoning,
                     "prices_per_mtok": {"in": a.price_in, "out": a.price_out}, "budget": a.budget,
-                    "spent": round(meter.spent, 4) if meter else 0.0, "stopped": stopped, "chains": usage}, indent=1), encoding="utf-8")
+                    "spent": round(meter.spent - a.spent, 4) if meter else 0.0,  # this call only
+                    "spent_before": a.spent, "stopped": stopped, "chains": usage}, indent=1), encoding="utf-8")
 
 
 if __name__ == "__main__":

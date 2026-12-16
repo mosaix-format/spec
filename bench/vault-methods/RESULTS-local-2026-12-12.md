@@ -101,7 +101,7 @@ The same two cells (Basic Memory as it is, Mosaix with its schema), the same set
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Qwen3 0.6B | yes (default) | BM | 0.05 | 0 | 0 | 0.25 | 0 | 0.38 / 0 / 0.5 | 0 | 0 / 0 | 0.76 | — | 8 |
 | | | MX schema | 0.075 | 0 | 0 | 0.75 | 0 | 0.38 / 0.25 / 0.25 | 0 | 0 / 0 | 1.0 | no tool call | — |
-| Gemma 4 E2B (2B) | no | BM | **0.74** | 0.90 | **0.50** | **1.0** | **1.0** | 0.5 / 0.5 / 0 | 0 | 0.10 / 0.50 | 0 | — | 14 |
+| Gemma 4 E2B (2B) | yes, little (see below) | BM | **0.74** | 0.90 | **0.50** | **1.0** | **1.0** | 0.5 / 0.5 / 0 | 0 | 0.10 / 0.50 | 0 | — | 14 |
 | | | MX schema | 0.69 | **0.96** | 0 | 0.75 | 0.5 | 0.5 / 0.5 / 0 | 0 | **0.35 / 0.63** | 0 | 95 / 0 of 95 | 17 |
 | Qwen3.5 9B | yes | BM | 0.84 | 0.98 | 1.0 | 1.0 | 1.0 | 0.5 / 0.5 / 0 | 0 | 0.30 / 0.50 | 0.025 | — | 35 |
 | | | MX schema | **0.89** | 0.98 | 1.0 | 1.0 | 1.0 | 0.5 / 0.25 / 0.25 | **0.5** | **0.73 / 1.0** | 0 | 54 / 6 of 102 | 90 |
@@ -117,6 +117,70 @@ What the ladder shows:
 
 Limits of this ladder:
 
-- **Reasoning and size are not separated.** Every model reasons except the 2B (Sonnet's subagents reason too: their transcripts have thinking blocks; their budget is set by Claude Code). Qwen3 14B, with reasoning on and then off (`--no-think`), was meant to separate the two; it was stopped after one chain of one cell: too slow on this machine. Its partial answers were deleted and are not counted.
+- **Reasoning and size are not separated.** Every model reasons (Sonnet's subagents too: their transcripts have thinking blocks; their budget is set by Claude Code). The 2B was first reported here as not reasoning, inferred from its having no empty reply; a later run that logged reasoning tokens (2026-12-15) shows about 10,000 per chain: it reasons, little. Qwen3 14B, with reasoning on and then off (`--no-think`), was meant to separate the two; it was stopped after one chain of one cell: too slow on this machine. Its partial answers were deleted and are not counted.
 - **Harness fix during the ladder.** A first 9B run had 34 of 80 empty replies: a reasoning model spent the 2,048-token limit thinking (`reasoning_content`) and replied nothing. That run was discarded. `local_models.py` now allows 8,192 tokens, logs the length of the reasoning, and asks once more, without tools, when a reply is empty (the same for every cell; the asks are counted: 9B 17 on Basic Memory, 28 on Mosaix; no reply left empty). The 0.6B and 2B cells ran before the fix: the 2B had no empty reply, the 0.6B one in 160.
 - **Server errors.** The 9B Mosaix cell had 2 (a client timeout of 180 s and an LM Studio stream timeout); both turns were answered after the second ask. Basic Memory had none.
+
+## GPT-6 Luna on the fresh schema chains (PROTOCOL 6b, 2026-12-15, paid)
+
+Approved cap 4.00 USD; stopped by the owner at **1.90 USD** spent (recomputed from the tokens in
+the logs; the round script counted each cell's running total again and believed 2.63, so it
+would have skipped M2 wrongly: fixed, each cell now records its own spend). Reasoning off sent as
+`{"enabled": false}` (0 reasoning tokens, checked); on = effort `medium`. M2 not run.
+
+| cell | reasoning | turn_ok (4 chains) | turn_ok sd01–sd02 | S correct / partial / missing | F correct | F recall / precision | cost |
+|---|---|---|---|---|---|---|---|
+| BM fields | off | 0.79 | 0.83 | 0.25 / 0.31 / 0.44 | 0.06 | 0.39 / 0.75 | 0.25 |
+| MX schema (JSON) | off | **0.88** | 0.88 | 0.50 / 0.50 / 0 | **0.50** | 0.50 / 0.50 | 0.69 |
+| BM fields | medium | 0.84 | 0.81 | 0.38 / 0.44 / 0.06 | 0.06 | 0.25 / 0.62 | 0.24 |
+| MX schema (JSON) | medium | stopped (sd01, sd02 complete) | **0.91** | — | — | — | 0.72 |
+
+- H9: with Luna, Mosaix with its schema answers better than Basic Memory as it is (0.88 against
+  0.79 with reasoning off; 0.91 against 0.81 on the two chains both finished with reasoning on).
+  Mosaix is weaker on comparisons (X 0.43 with reasoning off) and better on provenance, sources
+  and filters.
+- Reasoning on costs Luna little (about 1,400 reasoning tokens a chain) and adds a few points to
+  both.
+- **Mosaix costs 2.8 times Basic Memory** with reasoning off. Its searches print 1,700
+  characters on average against 250: Luna asks `summary` in 171 of 172 searches (44% of what it
+  receives) and the rows are JSON (key names 24%). Every search stays in the conversation.
+
+## What reaches the model: text, not JSON (2026-12-15/16, Sonnet subagents, no API spend)
+
+Decided by the owner: records and JSON stay for queries and extraction; what is sent to a model
+is text. Mosaix notes keep `summary`, `question`, `keywords` and the body's tables (they serve
+search and people); duplication is handled when reading, by case:
+
+- a note read directly (a search without `--fields`) gives its body as a person reads it, then
+  `status`, the source, the catalogues and, only when the sources disagree, each value with its
+  source (`vaultread.mx_lite`); the other metadata are reached only by naming them;
+- `--fields` and `--where` print one line per note, each value next to its field name, title and
+  path included (`vaultread.mx_rows`, `--render lines`; `table` and `json` kept for comparison).
+
+Same set, vault, model and prompt as the Sonnet JSON run above; the instructions differ only in
+the two modes and the output format. Tool calls checked: all chains followed the rules.
+
+| Mosaix, Sonnet | JSON | text lines + lite read |
+|---|---|---|
+| values, conflicts, provenance, sources | 1.0 | 1.0 |
+| comparisons and filters that ask for "the code" (23 turns) | 1.0 | 0 as scored; 23 of 23 name exactly the right items |
+| characters per search | 951 | 832 (−13%) |
+| context of the last turn | 12,773 | 11,707 (−8%) |
+| plan tokens in | 46.1M | 47.3M |
+
+- **The 23 turns.** At turn 1 every chain read a note directly and saw its body, where the vault
+  writes `| code | E5X9D8D |` (the ERP code) and `| name | ZT1SN-16 |`. From then on, asked for
+  "the code", Sonnet gave the ERP code, as the vault names it; the gold expects the name. The JSON
+  run never read a body and took the title. The question set's wording disagrees with the vault's
+  vocabulary: `make_schema_chains.py` and `make_hard_chains.py` now ask for the name. The frozen
+  sets keep the old wording and the raw score stands.
+- **Three attempts.** A first text run printed the note as `title (file)`, read as a code; a second
+  labelled the path but the instructions had lost "title and path always come", so Sonnet asked
+  for fields named `name` and `code`, which do not exist. Lesson: the format and the instructions
+  that describe it are one thing.
+- **Size.** In subagent runs the vault's text is a small part of each call (Claude Code's own
+  prompt and tools weigh about 86,000 tokens a call), so the total barely moves. The saving counts
+  where the vault's text is the bulk of the input: API runs such as Luna's.
+- **A small model and the table.** Gemma 2B with the text table (2 chains) fell on filters
+  (recall 0.35 → 0.03); the same `title (file)` label was used, so that run does not separate the
+  table from the label.

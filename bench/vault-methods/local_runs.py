@@ -80,6 +80,33 @@ Meta note of the vault:
 
 {meta}"""
 
+# the same rules for exports that print text (2026-12-15): a note read directly gives its body and
+# the few fields an answer needs; every other field is reached only by naming it
+SCHEMA_RULES_TEXT = """Before you answer a turn, read what it asks from the vault with the command below, run with
+the Bash tool. The vault is a Mosaix vault: every note has a body, as a person reads it, and a
+frontmatter of fields, which the vault's meta note, printed after these rules, declares
+(domain_keys, with their types, and the reliability key); the core fields of the format are
+type, status, source_ref (the source record the note was made from), values_by_source (the value
+each source gives, where the sources disagree), summary, links, relations.
+  python "{script}" --cell "{cell}" --turn <turn id> --query "<item name or code>"
+searches the text (the 5 best notes) and prints each note found as a person reads it: its body,
+then its status, its source, the catalogues that print it and, if the sources disagree, each
+value with its source;
+  python "{script}" --cell "{cell}" --turn <turn id> --query "<item name or code>" --fields "<f1,f2,...>"
+prints instead only the fields named of the notes found, one line per note. Choose the fields
+the turn needs; title and path always come;
+  python "{script}" --cell "{cell}" --turn <turn id> --where "<query>" --fields "<f1,f2,...>"
+prints those fields of every note the query matches (30 at most). The query is Mosaix's one-line
+syntax: key:value, key>value, key>=value, key<value, -key:value for "not", quoted values with
+spaces, e.g. type:item family:ABC weight_kg_m>1.5 .
+One search per item the turn asks about (a comparison of three items needs three; --where counts
+as one), plus one more at most if a search finds nothing useful. {family}
+Answer from what it prints and from the conversation so far. Run no other command.
+
+Meta note of the vault:
+
+{meta}"""
+
 
 def user_text(q: dict, ctx: str) -> str:
     hist = "".join(f"{m['role']}: {m['content']}\n" for m in q.get("history") or [])
@@ -100,7 +127,8 @@ def export(a) -> None:
         raise SystemExit("--meta-note is for --access schema")
     if a.access == "schema" and not a.self_search:
         raise SystemExit("--access schema needs --self-search")
-    vr = VaultReader(a.vaults / a.vault, a.corpus, a.vault, "fields" if a.access == "schema" else a.access)
+    vr = VaultReader(a.vaults / a.vault, a.corpus, a.vault, "fields" if a.access == "schema" else a.access,
+                     render=a.render)
     vman = json.loads((a.vaults / "manifest.json").read_text(encoding="utf-8"))
     out.mkdir(parents=True)
     head = f"# Instructions\n\n{SYSTEM}\n\n{RULES}\n"
@@ -112,7 +140,7 @@ def export(a) -> None:
         if a.access == "schema":
             note_file = a.meta_note or a.vaults / a.vault / "_meta" / "Conventions.md"
             note = note_file.read_text(encoding="utf-8")
-            head += "\n" + SCHEMA_RULES.format(script=HERE / "vault_search.py", cell=out.resolve(),
+            head += "\n" + (SCHEMA_RULES if a.render == "json" else SCHEMA_RULES_TEXT).format(script=HERE / "vault_search.py", cell=out.resolve(),
                                                family=family, meta=note.strip()) + "\n"
         else:
             head += "\n" + SEARCH_RULES.format(script=HERE / "vault_search.py", cell=out.resolve(),
@@ -147,7 +175,7 @@ def export(a) -> None:
             "questions_sha256": hashlib.sha256(raw).hexdigest(),
             "vault_sha256": vman["vaults"][a.vault]["sha256"],
             "corpus_vault_sha256": json.loads((a.corpus / "corpus.json").read_text(encoding="utf-8"))["vault_sha256"],
-            "limit": a.limit, "self_search": a.self_search, "tasks": tasks,
+            "limit": a.limit, "self_search": a.self_search, "render": a.render, "tasks": tasks,
             "meta_note": ({"file": str(a.meta_note), "sha256": hashlib.sha256(a.meta_note.read_bytes()).hexdigest()}
                           if a.meta_note else None),
             "vaults": str(a.vaults.resolve()), "corpus": str(a.corpus.resolve())}
@@ -256,6 +284,8 @@ def main() -> None:
     e.add_argument("--batch", type=int, default=25)
     e.add_argument("--limit", type=int, default=0, help="the first N questions or chains")
     e.add_argument("--out", type=Path, required=True)
+    e.add_argument("--render", choices=["lines", "table", "json"], default="lines",
+                   help="how Mosaix records reach the model: text lines or a table, or JSON (exports before 2026-12-15)")
     e.add_argument("--self-search", action="store_true",
                    help="chains: the turn files hold only the question; the subagent searches the vault "
                         "itself with vault_search.py")

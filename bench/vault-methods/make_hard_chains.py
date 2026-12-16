@@ -2,7 +2,7 @@
 block on five items of another family, answered as one conversation. Besides the turns of
 make_chains.py it asks:
 
-  compare     "Of <a>, <b> and <c>, which has the highest <attribute>?"   gold: the item's code
+  compare     "Of <a>, <b> and <c>, which has the highest <attribute>?"   gold: the item's name
               (only attributes where the items agree across sources and the values differ)
   provenance  "Which source gives <value> as the <attribute> of the item <sku>?"   gold: the source
   back        across blocks too: in block 3, "the first item we discussed" is turn 1's item,
@@ -12,6 +12,10 @@ The set is frozen like the others: an existing file is never rewritten.
 
 Usage:
   python make_hard_chains.py --corpus ../rag-vs-mosaix/corpus-synth --out questions/questions-hard-chains.jsonl
+
+Wording changed on 2026-12-16: comparison and filter turns ask for the item's name, not its
+code; in the vault `code` is the ERP code and `name` the item's name. The frozen sets keep
+the old wording ("Give its code"), so this script no longer rebuilds them byte for byte.
 """
 from __future__ import annotations
 
@@ -98,7 +102,7 @@ def build(corpus: Path, n: int, blocks: int = 3) -> list[dict]:
                         names = [s for s, _ in items]
                         q.update(kind="X", sku=top, attribute=attr, gold={"*": top}, compared=names,
                                  question=f"Of {', '.join(names[:-1])} and {names[-1]}, which item has the "
-                                          f"highest {attr}? Give its code as the value.")
+                                          f"highest {attr}? Give its name as the value.")
                         turns.append(q)
                         continue
                 if style == "back":

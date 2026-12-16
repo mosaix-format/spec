@@ -103,12 +103,12 @@ class VaultReader:
     """Search and read one vault, the same way for every vault except the read of step 3."""
 
     def __init__(self, vault: Path, corpus: Path, kind: str, access: str, embedding: str = "tfidf",
-                 top: int = 5, max_chars: int = 12_000):
+                 top: int = 5, max_chars: int = 12_000, render: str = "lines"):
         self.vault, self.top, self.max_chars = vault, top, max_chars
         self.notes = vault_notes(vault)
         self.by_id = {n["id"]: n for n in self.notes}
         self.index = RagIndex(corpus, embedding, chunks=self.notes)
-        self.reader = FieldAccess(vault, kind if access == "fields" else "whole")
+        self.reader = FieldAccess(vault, kind if access == "fields" else "whole", render)
 
     def context(self, query: str, attr: str | None, log: RunLog | None = None) -> tuple[str, dict, Usage]:
         """Steps 2 and 3 of the pipeline. The Usage returned is the search's (embedding), never the
@@ -485,6 +485,8 @@ def main() -> None:
     ap.add_argument("--price-out", type=float, default=0.0, help="$ per 1M output tokens")
     ap.add_argument("--top", type=int, default=5)
     ap.add_argument("--max-chars", type=int, default=12_000)
+    ap.add_argument("--render", choices=["lines", "table", "json"], default="lines",
+                    help="how Mosaix records reach the model: text lines or a table, or JSON (the runs before 2026-12-15)")
     ap.add_argument("--max-turns", type=int, default=8)
     ap.add_argument("--limit", type=int, default=0, help="only the first N questions (smoke test)")
     ap.add_argument("--name", required=True)
@@ -515,7 +517,7 @@ def main() -> None:
     if chains and a.orchestration != "pipeline":
         raise SystemExit("the chains run with the pipeline only")
     t0 = time.time()
-    vr = VaultReader(a.vaults / a.vault, a.corpus, a.vault, a.access, a.embedding, a.top, a.max_chars)
+    vr = VaultReader(a.vaults / a.vault, a.corpus, a.vault, a.access, a.embedding, a.top, a.max_chars, a.render)
     client = OpenAIChat(model=a.model) if a.driver == "llm" else None
 
     run_dir.mkdir(parents=True)
@@ -525,7 +527,7 @@ def main() -> None:
         "field_access": a.orchestration == "pipeline" and a.access == "fields" and a.vault in ("MX", "BM"),
         "driver": a.driver, "model": a.model, "reasoning": client.reasoning if client else None,
         "embedding": a.embedding, "top": a.top,
-        "max_chars": a.max_chars, "max_turns": a.max_turns,
+        "max_chars": a.max_chars, "max_turns": a.max_turns, "render": a.render,
         "prices_per_mtok": {"in": a.price_in, "out": a.price_out},
         "commit": commit, "dirty": dirty, "dry_run": a.dry_run,
         "vault_sha256": vmanifest["vaults"][a.vault]["sha256"],

@@ -5,7 +5,7 @@ make_hard_chains.py it asks what only metadata answers:
   sources  "Which sources give <value> as the <attribute> of the item <sku>? Name every source
            that gives it."   An attribute where the sources agree. gold: ERP API, and the
            catalogue 2022 too when the catalogue prints the item.
-  filter   "Which items of the <family> family have a <attribute> above <n>? Give the code of
+  filter   "Which items of the <family> family have a <attribute> above <n>? Give the name of
            each one as a value."   gold: every such item of the family, items whose name is not
            unique included. Only attributes that every item of the family has, with no
            conflict between sources, with four values at least; n splits the items, two at least on each side.
@@ -25,6 +25,10 @@ in it the second sources turn of each block asks an item the catalogue does not 
 for its size in the family's table of raw/catalogue-2022.md), so "both sources" is right for
 half of the sources turns and wrong for the other half. Every sources gold of a fresh set is
 checked against the raw sources.
+
+Wording changed on 2026-12-16: comparison and filter turns ask for the item's name, not its
+code; in the vault `code` is the ERP code and `name` the item's name. The frozen sets keep
+the old wording ("Give its code"), so this script no longer rebuilds them byte for byte.
 """
 from __future__ import annotations
 
@@ -163,7 +167,7 @@ def build(corpus: Path, n: int, blocks: int = 2) -> list[dict]:
                     q.update(kind="F", sku="", attribute=attr, threshold=cut, gold={s: s for s in above},
                              filter_family=ffam,
                              question=f"Which items of the {ffam} family have a {attr} above {cut}? "
-                                      f"Give the code of each one as a value.")
+                                      f"Give the name of each one as a value.")
                     turns.append(q)
                     continue
                 if style == "compare":
@@ -177,7 +181,7 @@ def build(corpus: Path, n: int, blocks: int = 2) -> list[dict]:
                         names = [s for s, _ in items]
                         q.update(kind="X", sku=top, attribute=attr, gold={"*": top}, compared=names,
                                  question=f"Of {', '.join(names[:-1])} and {names[-1]}, which item has the "
-                                          f"highest {attr}? Give its code as the value.")
+                                          f"highest {attr}? Give its name as the value.")
                         turns.append(q)
                         continue
                 if style == "back":
