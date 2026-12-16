@@ -15,6 +15,9 @@ jobs:
         with:
           python-version: '3.11'
 
+      - name: Every copy of the checker matches audit_reference.py
+        run: python scripts/sync_checker.py --check
+
       - name: Export example vault and verify output
         shell: bash
         run: |

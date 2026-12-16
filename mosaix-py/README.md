@@ -43,6 +43,8 @@ mosaix check <vault_dir>
 mosaix check <vault_dir> --json
 mosaix check <vault_dir> --check-rev --exclude=exports
 mosaix check <vault_dir> --target=2.0     # check a 1.x vault against 2.0
+mosaix check <vault_dir> --profile=lite   # entry level: errors only for frontmatter, id and unresolved links
+mosaix questions <vault_dir> --group      # open questions and to-confirm notes, grouped by entity
 ```
 
 Exit codes: `0` clean · `1` errors · `2` warnings only.
@@ -124,13 +126,14 @@ Tools: `read_note`, `search`, `list_notes`, `query`, `triples`, `entities`, `nei
 |---|---|
 | `parser.py` | `parse_note(path) → Note` |
 | `validator.py` | `validate_note(note)`, `validate_vault(path) → Report` (errors, warnings, info, target) |
-| `_audit.py` | the reference checker, copied verbatim from `audit_reference.py`: same codes, dossiers, 1.x/2.0 handling |
+| `_audit.py` | the reference checker, generated from `audit_reference.py` by `scripts/sync_checker.py` (do not edit it here): same codes, dossiers, 1.x/2.0 handling. The MCP server's `check` uses it too |
 | `crud.py` | `create_note()`, `update_frontmatter()`, `delete_note()` (raises) |
 | `graph.py` | `VaultGraph`: orphans, broken_links, components |
 | `_yaml.py` | Minimal YAML parser (internal, extracted from audit_reference.py) |
 | `query/` | `Vault`: query model (`model.py`), filter semantics (`filter.py`), one-line syntax (`syntax.py`), SQLite/FTS5 index (`index.py`) |
-| `cli.py` | `mosaix check`, `query`, `triples`, `entities`, `index`, `sql`, `search`, `export` |
+| `cli.py` | `mosaix check`, `query`, `triples`, `entities`, `index`, `sql`, `search`, `export`, `questions` |
 | `export_okf.py` | `mosaix export --okf`: one-way, lossy export as an Open Knowledge Format v0.3 bundle |
+| `questions.py` | Open questions (ledger entries, `to-confirm` notes), grouped by entity or by sources; output only |
 
 ## License
 
