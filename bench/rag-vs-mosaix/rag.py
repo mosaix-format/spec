@@ -101,8 +101,10 @@ class TfidfEmbedder:
 
 
 class RagIndex:
-    def __init__(self, corpus: Path, embedding: str = "tfidf", cache: Path | None = None):
-        self.chunks = load_chunks(corpus)
+    def __init__(self, corpus: Path, embedding: str = "tfidf", cache: Path | None = None,
+                 chunks: list[dict] | None = None):
+        """`chunks` replaces the raw documents' chunks (the vault's notes, for `mosaix-preretrieval`)."""
+        self.chunks = load_chunks(corpus) if chunks is None else chunks
         self.embedding = embedding
         self.import_usage = Usage()
         texts = [c["text"] for c in self.chunks]

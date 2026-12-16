@@ -14,6 +14,7 @@ INFO messages are shown with --verbose and do not affect the exit code.
 
 Usage:
     python audit_reference.py <vault_dir> [--json] [--check-rev] [--verbose] [--exclude=path1,path2] [--target=1.3|2.0]
+                              [--profile=lite]
 
 Target version (§11, GOVERNANCE §5): the checker validates against the version the vault declares
 in its meta note (`mosaix: "1.3"`). A vault declaring 1.x is checked with the 1.x rules and keeps
@@ -23,6 +24,12 @@ info I004 and counted in `would_fail_2_0`. A vault declaring 2.x, or nothing, is
 
 --check-rev   also compare `rev` with sha256(body)[:12] (warning only; implementations
               may normalise the body differently, so a mismatch is a hint, not a verdict).
+--profile=lite  an entry level for a vault on its way to conformance (#33, tooling, not a spec
+              level): errors only for a note without frontmatter, a missing, invalid or duplicate
+              `id`, and unresolved links (E001, E006, E008, E009, E011, E018–E020); `title` comes
+              from the file name when absent. Every other error is reported as a warning with its
+              code; the result says `profile: lite` and counts them in `demoted`. Full conformance
+              stays the target.
 --exclude=    comma-separated relative path prefixes to skip (e.g. content exports that are
               payload for a platform, not notes). Excluded files still resolve links.
 
@@ -517,7 +524,42 @@ def target_of(declared) -> str:
     return "1" if v.startswith("1") else "2"
 
 
-def audit(vault: Path, check_rev: bool = False, exclude: tuple[str, ...] = (), target: str | None = None):
+# --profile=lite (#33): the errors that stay errors; every other error becomes a warning.
+PROFILES = ("full", "lite")
+LITE_ERRORS = frozenset({"E001", "E006", "E008", "E009", "E011", "E018", "E019", "E020"})
+
+
+def _lite_keeps(f) -> bool:
+    return getattr(f, "code", "") in LITE_ERRORS
+
+
+def apply_profile(r: dict, profile: str = "full") -> dict:
+    """The audit result under a checker profile. `full` changes nothing; `lite` moves the errors
+    it does not keep to the warnings, with their codes, and lists them in `demoted`."""
+    if profile not in PROFILES:
+        raise ValueError(f"unknown profile {profile!r}: use one of {', '.join(PROFILES)}")
+    if profile == "full":
+        return r
+    kept = [e for e in r["errors"] if _lite_keeps(e)]
+    demoted = [e for e in r["errors"] if not _lite_keeps(e)]
+    out = dict(r)
+    out.update({"profile": profile, "errors": kept, "warnings": demoted + r["warnings"],
+                "demoted": len(demoted), "conformant": not kept})
+    out["findings"] = _findings(out["errors"], out["warnings"], out["info"])
+    return out
+
+
+def _findings(errors: list, warnings: list, info: list) -> list[dict]:
+    return [{"code": getattr(m, "code", "") or None, "severity": sev, "path": getattr(m, "rel", None), "message": str(m)}
+            for sev, lst in (("error", errors), ("warning", warnings), ("info", info)) for m in lst]
+
+
+def audit(vault: Path, check_rev: bool = False, exclude: tuple[str, ...] = (), target: str | None = None,
+          profile: str = "full"):
+    return apply_profile(_audit(vault, check_rev=check_rev, exclude=exclude, target=target), profile)
+
+
+def _audit(vault: Path, check_rev: bool = False, exclude: tuple[str, ...] = (), target: str | None = None):
     errors: list[str] = []
     warnings: list[str] = []
     info: list[str] = []
@@ -808,8 +850,7 @@ def audit(vault: Path, check_rev: bool = False, exclude: tuple[str, ...] = (), t
         f = Finding(f"vault: declares mosaix {declared}; {would_fail} finding(s) would be errors under 2.0")
         f.code = "I004"
         info.append(f)
-    findings = [{"code": getattr(m, "code", "") or None, "severity": sev, "path": getattr(m, "rel", None), "message": str(m)}
-                for sev, lst in (("error", errors), ("warning", warnings), ("info", info)) for m in lst]
+    findings = _findings(errors, warnings, info)
     return {
         "vault": str(vault),
         "mosaix": declared,
@@ -838,18 +879,28 @@ def main(argv: list[str]) -> int:
     verbose = "--verbose" in argv
     exclude: tuple[str, ...] = ()
     target = None
-    for a in argv:
+    profile = "full"
+    for i, a in enumerate(argv):
+        if a.startswith("--profile="):
+            profile = a[len("--profile="):].strip().lower()
+        elif a == "--profile" and i + 1 < len(argv):
+            profile = argv[i + 1].strip().lower()
         if a.startswith("--exclude="):
             exclude = tuple(x.strip() for x in a[len("--exclude="):].split(",") if x.strip())
         if a.startswith("--target="):
             target = a[len("--target="):].strip()
-    r = audit(vault, check_rev=check_rev, exclude=exclude, target=target)
+    if profile not in PROFILES:
+        print(f"unknown profile {profile!r}: use one of {', '.join(PROFILES)}", file=sys.stderr)
+        return 2
+    r = audit(vault, check_rev=check_rev, exclude=exclude, target=target, profile=profile)
     if as_json:
         print(json.dumps(r, ensure_ascii=False, indent=2))
     else:
-        print(f"Mosaix {r['target']} audit — {r['vault']}" + (f" (declares {r['mosaix']})" if r["mosaix"] else ""))
+        print(f"Mosaix {r['target']} audit — {r['vault']}" + (f" (declares {r['mosaix']})" if r["mosaix"] else "")
+              + (f" — profile {r['profile']}: {r['demoted']} error(s) reported as warnings" if r.get("profile") else ""))
         print(f"notes: {r['notes']}  errors: {len(r['errors'])}  warnings: {len(r['warnings'])}  info: {len(r['info'])}")
-        print("CONFORMANT" if r["conformant"] else "NOT CONFORMANT")
+        print(("CONFORMANT" if r["conformant"] else "NOT CONFORMANT")
+              + (f" ({r['profile']} profile; full conformance is the target)" if r.get("profile") else ""))
         if r.get("would_fail_2_0"):
             print(f"under 2.0: {r['would_fail_2_0']} finding(s) would be errors (see info I004, or run with --target=2.0)")
         shown = r["errors"] + r["warnings"] if verbose else r["errors"]

@@ -18,6 +18,23 @@ def _reference_checker():
     from mosaix import _audit
     return _audit
 
+
+def _reference_checker():
+    """The reference checker lives once, in the `mosaix-format` library (`mosaix._audit`, generated
+    from audit_reference.py by scripts/sync_checker.py). Installed package first; from a clone of
+    the repository, the sibling `mosaix-py/src`."""
+    try:
+        from mosaix import _audit
+        return _audit
+    except ImportError:
+        import sys
+        src = Path(__file__).resolve().parent.parent / "mosaix-py" / "src"
+        if (src / "mosaix" / "_audit.py").is_file():
+            sys.path.insert(0, str(src))
+            from mosaix import _audit
+            return _audit
+    raise RuntimeError("The check tool needs the mosaix-format library: pip install 'mosaix-format>=2.1'")
+
 # ── Search mode ────────────────────────────────────────────────────────────────
 # SEARCH_MODE env var: "reference" (default) = original substring count,
 # "fusion" = BM25-like scoring on body + metadata field weighting.
@@ -606,16 +623,18 @@ class VaultIndex:
                 continue
             rel = "/".join(rel_parts)
             try:
-                text = p.read_text(encoding="utf-8", errors="replace")
+                data = p.read_bytes()
             except OSError:
                 continue
+            # newlines as read_text gave them before (#35 needs the bytes for the version)
+            text = data.decode("utf-8", errors="replace").replace("\r\n", "\n").replace("\r", "\n")
             fm, body = parse_frontmatter(text)
             if fm is not None:
                 fm = normalise(fm)
             is_meta = (p.stem.lower() in META_NAMES
                        or any(part.lower() in META_DIRS for part in rel_parts[:-1]))
             self._notes[rel] = {"path": p, "rel": rel, "stem": p.stem,
-                                "fm": fm, "body": body, "is_meta": is_meta}
+                                "fm": fm, "body": body, "is_meta": is_meta, "version": version_of(data)}
             self._index_rel(rel)
 
     def _resolve_ref(self, path: str) -> str | None:
@@ -754,14 +773,36 @@ class VaultIndex:
                     "title": fm.get("title", n["stem"]),
                     "summary": fm.get("summary", ""),
                     "score": round(total, 4),
+                    "version": n.get("version"),
                 })
 
         results.sort(key=lambda x: -x["score"])
-        return results[:20]
+        return results
 
     def search(self, query: str, field: str | None = None,
                include_superseded: bool = False) -> list[dict]:
-        """Search notes. Mode depends on SEARCH_MODE env var:
+        """Search notes: first the notes the question names by title, `id` or code (step 0, #33,
+        `match` says which), then the text ranking of `_search_ranked`. ≤20 results."""
+        ranked = self._search_ranked(query, field, include_superseded)
+        if field is not None:
+            return ranked
+        from .resolve import resolve
+        named = resolve(self._notes, query, include_superseded, is_superseded)
+        if not named:
+            return ranked
+        by_path = {r["path"]: r for r in ranked}
+        first = []
+        for rel, how in named:
+            n = self._notes[rel]
+            fm = n["fm"] or {}
+            hit = by_path.pop(rel, None) or {"path": rel, "title": fm.get("title", n["stem"]),
+                                             "summary": fm.get("summary", ""), "score": None}
+            first.append({**hit, "match": how})
+        return (first + [r for r in ranked if r["path"] in by_path])[:20]
+
+    def _search_ranked(self, query: str, field: str | None = None,
+                       include_superseded: bool = False) -> list[dict]:
+        """Rank notes by text. Mode depends on SEARCH_MODE env var:
           - "reference": substring count across frontmatter fields (original)
           - "fusion": BM25 body + metadata field weighting (Mnemora approximation)
 
@@ -802,10 +843,11 @@ class VaultIndex:
                     "title": fm.get("title", n["stem"]),
                     "summary": fm.get("summary", ""),
                     "score": score,
+                    "version": n.get("version"),
                 })
 
         results.sort(key=lambda x: -x["score"])
-        return results[:20]
+        return results
 
     def list_notes(self, tag: str | None = None, note_type: str | None = None,
                    include_superseded: bool = False) -> list[dict]:
@@ -832,6 +874,8 @@ class VaultIndex:
                 "type": fm.get("type", ""),
                 "tags": tags or [],
                 "updated": str(fm.get("updated", "")),
+                "summary": fm.get("summary", ""),
+                "version": n.get("version"),
             })
         out.sort(key=lambda x: x["updated"] or "", reverse=True)
         return out
@@ -1116,7 +1160,8 @@ class VaultIndex:
         return vault_writes.graph_violations(rel, fm, body, notes, check_links=check_links,
                                              extra_stems=self._all_stems)
 
-    def delete_note(self, path: str, force: bool = False, if_version: str | None = None) -> dict:
+    def delete_note(self, path: str, force: bool = False, if_version: str | None = None,
+                    dry_run: bool = False) -> dict:
         """Rimuovi una nota dal vault, con guardia sui link entranti (MCP-TOOL-SURFACE).
 
         Se altre note la linkano il server rifiuta, a meno di `force: true`. La via
@@ -1132,6 +1177,11 @@ class VaultIndex:
             self._check_version(target, rel, if_version)
 
             incoming = _incoming(self._notes, self._all_stems).get(n["stem"], 0)
+            if dry_run:
+                # what the call would do, nothing written (MCP-TOOL-SURFACE: confirmation step)
+                return {"path": rel, "dry_run": True, "would_delete": not incoming or force,
+                        "incoming_refs": incoming, "needs_force": bool(incoming),
+                        "version": file_version(target)}
             if incoming and not force:
                 raise ValueError(
                     f"PERMISSION_DENIED: {n['rel']!r} has {incoming} incoming link(s). "
@@ -1170,7 +1220,7 @@ class VaultIndex:
         return changed
 
     def move_note(self, src: str, dst: str, if_version: str | None = None,
-                  _fail_after: int | None = None) -> dict:
+                  dry_run: bool = False, _fail_after: int | None = None) -> dict:
         """Sposta o rinomina una nota riscrivendo i wikilink entranti (MCP-TOOL-SURFACE).
 
         La destinazione non deve esistere. I riferimenti `[[stem]]` nel body e le voci
@@ -1244,6 +1294,10 @@ class VaultIndex:
                     touched.append(rel_p)
                     updated += changes
 
+            if dry_run:
+                # what the call would do, nothing written (MCP-TOOL-SURFACE: confirmation step)
+                return {"from": old_rel, "to": rel_dst, "dry_run": True, "would_update_refs": updated,
+                        "files_changed": touched, "version": file_version(old_path)}
             if old_path not in txn.changes:     # rglob non l'ha vista (non dovrebbe succedere)
                 txn.write(target, old_path.read_bytes())
                 txn.delete(old_path)
