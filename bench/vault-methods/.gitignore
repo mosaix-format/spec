@@ -1,0 +1,6 @@
+# built from the corpus by build_vaults.py: regenerated, never committed
+vaults-*/
+runs/
+__pycache__/
+local/
+vaults-build.log

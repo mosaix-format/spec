@@ -11,6 +11,9 @@ Arms:
   mosaix-preretrieval  Mnemora's chat turn: the runtime searches the vault with the question
               before the first model call and puts the first 5 notes in the prompt whole; the model
               keeps the read tools of `mosaix` for what they do not hold.
+  mosaix-pipeline  one agent per operation, each with its own tool and a fresh context: a query
+              agent writes the search (and the question rewritten to stand alone), the code reads
+              the notes found, an answer agent with no tools answers from them.
   files-agent the "standard" agentic flow: the model gets generic file tools (list_files, grep,
               read_file) over the same raw documents the RAG arms index (corpus/raw), as a coding
               agent would work on a folder. The baseline for "agent with Mosaix vs agent without".
@@ -90,8 +93,11 @@ class MosaixTools:
 
 
 def run_llm_agent(client, question: str, tools: list[dict], call, max_turns: int = 8,
-                  first_context: str | None = None) -> tuple[str, Usage, list[dict]]:
-    msgs = [{"role": "system", "content": SYSTEM}]
+                  first_context: str | None = None, history: list[dict] | None = None,
+                  ) -> tuple[str, Usage, list[dict]]:
+    """`history`: the earlier turns of the conversation (user and assistant messages), sent
+    before the question, as a chat client sends them."""
+    msgs = [{"role": "system", "content": SYSTEM}, *(history or [])]
     user = question if first_context is None else f"Context:\n{first_context}\n\nQuestion: {question}"
     msgs.append({"role": "user", "content": user})
     usage = Usage()
@@ -186,6 +192,59 @@ class PreRetrievalMosaix:
         return "\n\n".join(parts), trace, usage
 
 
+QUERY_SYSTEM = """You prepare a search in a product knowledge vault: one note per item, family,
+catalogue page and standard. Do not answer the question. Call search_notes once, with:
+- query: the words that identify what the person asks about (item name or code, family, size);
+- question: the person's last question rewritten to stand alone, naming what it is about."""
+
+QUERY_TOOL = {
+    "name": "search_notes",
+    "description": "Search the vault's notes by similarity. The notes found are read and passed on "
+                   "with the rewritten question.",
+    "inputSchema": {"type": "object", "properties": {
+        "query": {"type": "string", "description": "words that identify the item: name, code, family, size"},
+        "question": {"type": "string", "description": "the last question rewritten to stand alone"}},
+        "required": ["query", "question"]},
+}
+
+
+class PipelineMosaix:
+    """One agent per operation, each with a fresh context and only its own tool.
+
+    1. query agent: sees the conversation, has only `search_notes`; one call that writes the
+       search query and the question rewritten to stand alone. Its tool call is not answered:
+       the code runs the search.
+    2. code: searches the notes (the same index as `mosaix-preretrieval`) and reads the first
+       `top` notes whole. No model.
+    3. answer agent: sees only the rewritten question and the notes; no tools, no history.
+    The sequence is fixed by the code: it is a pipeline, not an agent that plans.
+    """
+
+    def __init__(self, pre: PreRetrievalMosaix):
+        self.pre = pre
+
+    @staticmethod
+    def standin_query(question: str, history: list[dict]) -> tuple[str, str]:
+        """What the heuristic driver uses in place of the query agent: the person's turns, joined."""
+        said = " ".join(m["content"] for m in history if m["role"] == "user")
+        return (f"{said} {question}".strip(), question)
+
+    def plan(self, client, question: str, history: list[dict]) -> tuple[str, str, Usage, dict]:
+        msgs = [{"role": "system", "content": QUERY_SYSTEM}, *history, {"role": "user", "content": question}]
+        msg, usage = client.chat(msgs, [QUERY_TOOL])
+        args = {}
+        for tc in msg.get("tool_calls") or []:
+            if tc["function"]["name"] == QUERY_TOOL["name"]:
+                try:
+                    args = json.loads(tc["function"].get("arguments") or "{}")
+                except json.JSONDecodeError:
+                    args = {}
+                break
+        query = str(args.get("query") or "").strip() or question     # no tool call: search the question
+        standalone = str(args.get("question") or "").strip() or question
+        return query, standalone, usage, {"tool": QUERY_TOOL["name"], "args": args, "fallback": not args}
+
+
 FILE_TOOLS = [
     {"name": "list_files", "description": "List the files and folders under a path of the document folder "
                                           "(ERP API records as JSON, the 2022 catalogue as Markdown).",
@@ -254,13 +313,20 @@ class FileTools:
 # ---------------------------------------------------------------------------------------------
 def answer(arm: str, driver: str, q: dict, *, rag=None, mosaix: MosaixTools | None = None,
            client=None, k: int = 8, max_turns: int = 8, direct: DirectMosaix | None = None,
-           files: FileTools | None = None, pre: PreRetrievalMosaix | None = None) -> dict:
-    """One question through one arm. Returns the record that score.py reads."""
+           files: FileTools | None = None, pre: PreRetrievalMosaix | None = None,
+           pipe: PipelineMosaix | None = None) -> dict:
+    """One question through one arm. Returns the record that score.py reads.
+
+    A question with `history` (the follow-up set) is the last turn of a conversation: every
+    arm sends the earlier turns to its model, and every search done in code searches the last
+    question, as a chat does. Only the query agent of `mosaix-pipeline` rewrites it.
+    """
     question = q["question"]
+    hist = q.get("history") or []
     if driver == "llm":
         if arm == "rag":
             chunks, u0 = rag.search(question, k)
-            text, usage, trace = run_llm_agent(client, question, [], None, 1, render_chunks(chunks))
+            text, usage, trace = run_llm_agent(client, question, [], None, 1, render_chunks(chunks), hist)
             usage.add(u0)
             trace = [{"tool": "retrieve", "ids": [c["id"] for c in chunks]}]
         elif arm == "rag-agent":
@@ -271,35 +337,47 @@ def answer(arm: str, driver: str, q: dict, *, rag=None, mosaix: MosaixTools | No
                 extra.add(u)
                 return render_chunks(res)
             extra = Usage()
-            text, usage, trace = run_llm_agent(client, question, [RAG_TOOL], call, max_turns)
+            text, usage, trace = run_llm_agent(client, question, [RAG_TOOL], call, max_turns, None, hist)
             usage.add(extra)
         elif arm == "mosaix":
-            text, usage, trace = run_llm_agent(client, question, mosaix.tools, mosaix.call, max_turns)
+            text, usage, trace = run_llm_agent(client, question, mosaix.tools, mosaix.call, max_turns, None, hist)
         elif arm == "mosaix-direct":
             context, trace = direct.context(question)
-            text, usage, _ = run_llm_agent(client, question, [], None, 1, context)
+            text, usage, _ = run_llm_agent(client, question, [], None, 1, context, hist)
         elif arm == "mosaix-preretrieval":
             context, trace, u0 = pre.context(question)
-            text, usage, more = run_llm_agent(client, question, mosaix.tools, mosaix.call, max_turns, context)
+            text, usage, more = run_llm_agent(client, question, mosaix.tools, mosaix.call, max_turns, context, hist)
             usage.add(u0)
             trace += more
+        elif arm == "mosaix-pipeline":
+            query, standalone, usage, step = pipe.plan(client, question, hist)
+            context, more, u0 = pipe.pre.context(query)
+            text, u1, _ = run_llm_agent(client, standalone, [], None, 1, context)
+            usage.add(u0)
+            usage.add(u1)
+            trace = [step, *more]
         elif arm == "files-agent":
-            text, usage, trace = run_llm_agent(client, question, FILE_TOOLS, files.call, max_turns)
+            text, usage, trace = run_llm_agent(client, question, FILE_TOOLS, files.call, max_turns, None, hist)
         else:
             raise SystemExit(f"unknown arm {arm}")
         return {"id": q["id"], "arm": arm, "driver": driver, "reply": text, "answer": parse_answer(text),
                 "usage": usage.as_dict(), "trace": trace}
 
     # heuristic: what the model would get to read, and its cost in input tokens
+    said = "".join(m["content"] for m in hist)      # the earlier turns are sent too
     if arm == "files-agent":
         raise SystemExit("files-agent has no heuristic driver: run it with --driver llm")
-    if arm in ("mosaix-direct", "mosaix-preretrieval"):
+    if arm in ("mosaix-direct", "mosaix-preretrieval", "mosaix-pipeline"):
         if arm == "mosaix-direct":
             context, trace = direct.context(question)
             u = Usage()
-        else:
+        elif arm == "mosaix-preretrieval":
             context, trace, u = pre.context(question)
-        usage = Usage(estimate_tokens(SYSTEM + question + context), 0, 0, 0.0, True)
+        else:
+            query, question = pipe.standin_query(question, hist)
+            context, trace, u = pipe.pre.context(query)
+            trace = [{"tool": QUERY_TOOL["name"], "args": {"query": query}, "standin": True}, *trace]
+        usage = Usage(estimate_tokens(SYSTEM + said + question + context), 0, 0, 0.0, True)
         usage.add(u)
         return {"id": q["id"], "arm": arm, "driver": driver, "context": context, "usage": usage.as_dict(),
                 "trace": trace}
@@ -338,7 +416,7 @@ def answer(arm: str, driver: str, q: dict, *, rag=None, mosaix: MosaixTools | No
             context += "\n" + note
             trace.append({"tool": "read_note", "args": {"path": hit["path"]}, "chars": len(note)})
         u = Usage()
-    usage = Usage(estimate_tokens(SYSTEM + question + context), 0, 0, 0.0, True)
+    usage = Usage(estimate_tokens(SYSTEM + said + question + context), 0, 0, 0.0, True)
     usage.add(u)
     return {"id": q["id"], "arm": arm, "driver": driver, "context": context, "usage": usage.as_dict(),
             "trace": trace}

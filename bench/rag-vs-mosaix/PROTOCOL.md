@@ -66,6 +66,7 @@ Every arm, its prompt, tools, limits and model settings are described in [ARMS.m
 | `mosaix` | the Mosaix vault | the model calls the MCP server tools `search`, `query`, `read_note`, `neighbours` (read-only, max 8 turns) |
 | `mosaix-direct` (added after the first runs, see RESULTS.md) | the Mosaix vault | note titles found in the question are read in code; one call, no agent loop |
 | `mosaix-preretrieval` (added 2026-12-11) | the Mosaix vault | the 5 notes most similar to the question are put in the prompt before the first call, as Mnemora's chat does; the read tools of `mosaix` as a fallback (max 8 turns) |
+| `mosaix-pipeline` (added 2026-12-11) | the Mosaix vault | one agent per operation: a query agent with only `search_notes` writes the search and the standalone question, the code reads the notes found, an answer agent with no tools and no history answers |
 | `files-agent` (added after the first runs, see RESULTS.md) | the raw documents, no index | the model calls generic `list_files`, `grep`, `read_file` (max 8 turns): the standard agentic flow without a knowledge layer |
 
 The system prompt tells every arm that the two sources can disagree and that disagreements must
@@ -144,13 +145,20 @@ what happens without it is the point of the comparison.
    ($0.40 for 238 notes, 2026-09-30, model split + metadata); the ERP import and the
    reconciliation are deterministic ($0). Prices are written in each run's manifest.
 
-**Single questions, not conversations.** Every question is answered in a conversation of its
-own: the system prompt and that question, no earlier turns. The figures hold for the first
-turn of a chat and for one-shot use (an API, an integration). Two things are not measured: the
-cost of a longer chat, where every turn sends the earlier turns again (notes and tool results
-included), and questions that refer back ("and its bend radius?"), which name no item, so
-neither title matching (`mosaix-direct`) nor a search on the last question alone is enough. A
-conversation set (dialogues of several turns with references back) would measure both.
+**Three ways of asking** (`make_variants.py`, 2026-12-11), the same ids, items, attributes and
+gold, so the same scoring:
+
+- `direct` (`gold/questions.jsonl`): the question names the item. Every question is a
+  conversation of its own: the system prompt and the question.
+- `vague` (`gold/questions-vague.jsonl`): the item is described by family, size and packaging,
+  not named; kept only when those identify one item.
+- `followup` (`gold/questions-followup.jsonl`): the last turn of a conversation. The person
+  asked what the item is, the assistant described it (no attribute value), and the scored
+  question is "And what is its <attribute>?". Every arm sends the two earlier turns to its
+  model; every search done in code searches the last question, as a chat does.
+
+`run_qa.py --questions` picks the set; the manifest records it. Not measured yet: long chats,
+where every turn sends the earlier turns again, notes and tool results included.
 
 ## Rules
 
@@ -196,6 +204,24 @@ No model, tf-idf embeddings, 2026-12-10. Default corpus (seed 20261210, vault sh
 | rag-agent (item name + family queries) | 0% | 100% | ~3,930 |
 | mosaix | 100% | 100% | ~690 |
 | mosaix-direct | 100% | 100% | ~760 |
+
+The three question sets, 2026-12-11 (same corpus; vague set sha256 `58aef1dd8300…`, 100
+questions; follow-up set `219ef426a60f…`, 100 questions). Both conflicting values in the context,
+then input tokens per question:
+
+| arm | direct | vague | follow-up |
+|---|---|---|---|
+| rag | 0%, ~1,950 | 5%, ~1,990 | 10%, ~3,030 |
+| rag-agent (searches the item name: an upper bound) | 0%, ~3,930 | 5%, ~5,170 | 15%, ~4,810 |
+| mosaix (searches the item name: an upper bound) | 100%, ~690 | 100%, ~700 | 100%, ~730 |
+| mosaix-direct | 100%, ~760 | 0%, ~690 | 0%, ~210 |
+| mosaix-preretrieval | 100%, ~2,460 | 100%, ~2,430 | 3%, ~2,190 |
+| mosaix-pipeline (stand-in query: the person's turns, joined) | 100%, ~2,460 | 100%, ~2,430 | 100%, ~2,520 |
+
+Without a model, `rag-agent`, `mosaix` and `mosaix-pipeline` stand for their agents with a
+fixed rule, so their figures are what a good agent can reach, not what a model does. The
+others are exact: title matching finds nothing when the question does not name the item, and a
+search on the last turn finds nothing when the item was named in an earlier one.
 
 Concurrent writes, 120 updates per seed, seeds 1-5 (min-max):
 
