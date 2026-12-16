@@ -226,6 +226,7 @@ Move or rename a note. The server updates all incoming wikilinks across the vaul
 |-----------|------|----------|-------------|
 | `from` | string | yes | Current vault-relative path. |
 | `to` | string | yes | Target vault-relative path. Must not already exist. |
+| `confirm` | string or boolean | no | Reference server: leave out for a dry run that returns a `confirm_token`; pass the token (or `true`) to move. See [Response caps, lite profile and confirmation](#response-caps-lite-profile-and-confirmation). |
 
 **Output:**
 
@@ -256,6 +257,7 @@ Delete a note from the vault. If other notes link to this note (incoming wikilin
 |-----------|------|----------|-------------|
 | `path` | string | yes | Vault-relative path to delete. |
 | `force` | boolean | no | If `true`, delete even if incoming links exist. Default: `false`. |
+| `confirm` | string or boolean | no | Reference server: leave out for a dry run that returns a `confirm_token`; pass the token (or `true`) to delete. |
 
 **Output:**
 
@@ -312,6 +314,31 @@ The reference server adds three read tools that evaluate the query model of RFC 
 With `--allow-sql` the server also lists `sql` (`statement`, `limit`): read-only SQL on the index tables. It is off by default because it couples an agent to the index layout, which is not part of the format.
 
 A malformed filter (unknown key or operator) is a tool error starting with `VALIDATION_ERROR:`. Superseded notes are left out unless asked for, as in `search` and `list_notes`.
+
+---
+
+## Response caps, lite profile and confirmation
+
+How the reference server keeps answers and tool lists small and asks before a destructive call (#35). A client written for the six portable tools keeps working: a listing that fits in one page and asks for no page is returned as before.
+
+**Caps.** Every tool answers within a bound:
+
+| Tool | Cap | Paging |
+|------|-----|--------|
+| `list_notes` | 200 entries | `limit`, `cursor` |
+| `search` | 20 entries | `limit`, `cursor` |
+| `list_dossiers` | 100 entries | `limit`, `cursor` |
+| `triples` | 200 entries | `limit`, `cursor` |
+| `entities` | 100 entries | `limit`, `cursor` |
+| `query`, `neighbours`, `sql` | 50, 100, 200 rows | `limit`; the answer already carries `total` |
+| `read_note` | 20,000 characters of `body` | `offset`, `max_chars` |
+| `compose` (`text`) | 40,000 characters of `composed_text` | `offset`, `max_chars` |
+
+A page is never larger than 1,000 entries or 100,000 characters, whatever the client asks. When a listing does not fit, or the client passes `limit` or `cursor`, the answer is `{items, total, returned, truncated, next_cursor}`; pass `next_cursor` back to get the next page. A capped text carries `offset`, `total_chars`, `truncated` and `next_offset`. Listings never carry bodies: `list_notes` entries have `path`, `title`, `type`, `tags`, `updated`, `summary` and `version`, and `search` hits have `path`, `title`, `summary`, `score` and `version`, so an agent can pass `if_version` without reading the note first.
+
+**Lite profile.** `--profile lite` (or `MOSAIX_MCP_PROFILE=lite`) lists 4 tools: `search`, `read_note`, `query` and, on a writable server, `write_note`. Tool definitions travel with every model call, so a shorter list costs fewer tokens on every turn. Calling another tool on a lite server is refused with `PERMISSION_DENIED`.
+
+**Confirmation.** `delete_note` and `move_note` work in two steps. The first call changes nothing: it answers with what would happen (`would_delete` and `incoming_refs`, or `would_update_refs` and `files_changed`), the note's `version` and a `confirm_token`, a hash of that preview. The second call passes `confirm: <token>` and makes the change, unless the note or its links changed in between: then the token no longer matches and the call fails with `CONFLICT`. `confirm: true` skips the preview, for scripts that have already decided.
 
 ---
 
