@@ -7,6 +7,8 @@ import traceback
 from pathlib import Path
 from typing import Any
 
+from . import surface
+
 PROTOCOL_VERSION = "2024-11-05"
 SERVER_INFO = {"name": "mosaix-mcp", "version": "2.1.2"}
 
@@ -380,8 +382,9 @@ class _ServerState:
     """Mutable server state holding the current vault index."""
 
     def __init__(self, vault_path: Path | None, writable: bool, use_index: bool = False,
-                 allow_sql: bool = False) -> None:
+                 allow_sql: bool = False, profile: str = "full") -> None:
         self.writable = writable
+        self.profile = profile
         self.use_index = use_index or allow_sql
         self.allow_sql = allow_sql
         self.qvault = None   # the query engine's Vault, kept while the vault stays the same
@@ -431,10 +434,12 @@ def _configure_stdio() -> None:
 
 
 def run(vault_path: Path | None = None, writable: bool = False, verbose: bool = False,
-        use_index: bool = False, allow_sql: bool = False) -> None:
+        use_index: bool = False, allow_sql: bool = False, profile: str = "full") -> None:
     """Optionally index a vault, then serve MCP requests on stdin/stdout until EOF."""
     _configure_stdio()
-    state = _ServerState(vault_path, writable, use_index=use_index, allow_sql=allow_sql)
+    state = _ServerState(vault_path, writable, use_index=use_index, allow_sql=allow_sql, profile=profile)
+    if profile != "full":
+        print(f"mosaix-mcp: {profile} profile — {', '.join(surface.LITE_TOOLS)}", file=sys.stderr)
 
     if vault_path is None:
         print("mosaix-mcp: started without vault — use switch_vault to load one", file=sys.stderr)
@@ -490,7 +495,7 @@ def _dispatch(method: str, params: dict, state: _ServerState) -> Any:
         return {}
     if method == "tools/list":
         tools = TOOLS + ([SQL_TOOL] if state.allow_sql else [])
-        return {"tools": tools}
+        return {"tools": surface.tool_definitions(tools, state.profile, state.writable)}
     if method == "tools/call":
         name = params.get("name", "")
         args = params.get("arguments") or {}
@@ -521,22 +526,25 @@ def _query_tool(name: str, args: dict, state: _ServerState) -> Any:
         else:
             state.qvault.refresh()   # always the current files (with --index: only what changed)
         vault = state.qvault
+        if name in surface.OWN_LIMIT:
+            args = surface.clamp_limit(name, args)
         if name == "sql":
             rows = vault.sql(args["statement"])
-            limit = int(args.get("limit", 200))
+            limit = int(args["limit"])
             return {"total": len(rows), "returned": min(len(rows), limit), "rows": rows[:limit]}
         if name == "triples":
-            return vault.triples(from_=args.get("from"), type=args.get("type"), to=args.get("to"),
-                                 include_superseded=bool(args.get("include_superseded", False)))
+            return surface.paginate(name, vault.triples(
+                from_=args.get("from"), type=args.get("type"), to=args.get("to"),
+                include_superseded=bool(args.get("include_superseded", False))), args)
         if name == "neighbours":
             return vault.neighbours(args["start"], depth=int(args.get("depth", 1)), via=args.get("via"),
-                                    types=args.get("types"), limit=int(args.get("limit", 100)))
+                                    types=args.get("types"), limit=int(args["limit"]))
         if name == "entities":
-            return vault.entities(type=args.get("type"))[: int(args.get("limit", 100))]
+            return surface.paginate(name, vault.entities(type=args.get("type")), args)
         query = args.get("filter")
         if query is None and args.get("q"):
             query = engine.parse(args["q"])
-        limit = int(args.get("limit", 50))
+        limit = int(args["limit"])
         total = vault.count(query or {})
         fields = [f for f in (args.get("fields") or []) if f != "body"]   # rows, never bodies
         rows = vault.query(query or {}, fields=fields, order_by=args.get("order_by"), limit=limit)
@@ -547,7 +555,27 @@ def _query_tool(name: str, args: dict, state: _ServerState) -> Any:
         raise _ToolError(f"VALIDATION_ERROR: SQL: {exc}") from exc
 
 
+def _confirmed(name: str, args: dict, run) -> Any:
+    """Two-step destructive call (#35): a dry run with a confirm_token, then the change.
+    `run(dry_run)` calls the vault method."""
+    confirm = args.get("confirm")
+    if confirm is True:
+        return run(False)
+    preview = run(True)
+    token = surface.confirm_token(name, preview)
+    if confirm in (None, False, ""):
+        return {**preview, "confirm_token": token,
+                "message": f"Nothing changed. To apply, call {name} again with confirm: {token!r}."}
+    if str(confirm) != token:
+        raise _ToolError(f"CONFLICT: the confirm_token does not match what {name} would do now "
+                         f"(the note or its links changed). Dry run again: the new token is {token!r}.")
+    return run(False)
+
+
 def _call_tool(name: str, args: dict, state: _ServerState) -> dict:
+    if state.profile == "lite" and name not in surface.LITE_TOOLS:
+        raise _ToolError(f"PERMISSION_DENIED: {name} is not in the lite profile "
+                         f"({', '.join(surface.LITE_TOOLS)}). Restart without --profile lite.")
     try:
         if name == "switch_vault":
             vault_path = Path(args["vault_path"])
@@ -567,7 +595,7 @@ def _call_tool(name: str, args: dict, state: _ServerState) -> dict:
             result = index.history(args["path"])
         elif name == "read_note":
             index = state.require_index()
-            result = index.read_note(args["path"])
+            result = surface.cap_text(name, index.read_note(args["path"]), "body", args)
         elif name == "write_note":
             if not state.writable:
                 raise _ToolError("Server is read-only. Restart with --writable to enable writes.")
@@ -580,25 +608,28 @@ def _call_tool(name: str, args: dict, state: _ServerState) -> dict:
             if not state.writable:
                 raise _ToolError("Server is read-only. Restart with --writable to enable writes.")
             index = state.require_index()
-            result = index.move_note(args["from"], args["to"], if_version=args.get("if_version"))
+            result = _confirmed(name, args, lambda dry: index.move_note(
+                args["from"], args["to"], if_version=args.get("if_version"), dry_run=dry))
         elif name == "delete_note":
             if not state.writable:
                 raise _ToolError("Server is read-only. Restart with --writable to enable writes.")
             index = state.require_index()
-            result = index.delete_note(args["path"], force=bool(args.get("force", False)),
-                                       if_version=args.get("if_version"))
+            result = _confirmed(name, args, lambda dry: index.delete_note(
+                args["path"], force=bool(args.get("force", False)), if_version=args.get("if_version"),
+                dry_run=dry))
         elif name == "search":
             index = state.require_index()
-            result = index.search(args["query"], field=args.get("field"),
-                                  include_superseded=bool(args.get("include_superseded", False)))
+            result = surface.paginate(name, index.search(
+                args["query"], field=args.get("field"),
+                include_superseded=bool(args.get("include_superseded", False))), args)
         elif name == "compose":
             index = state.require_index()
             mode = args.get("mode", "text")
             fragments = args.get("fragments")
-            result = index.compose(args["path"], mode, fragments)
+            result = surface.cap_text(name, index.compose(args["path"], mode, fragments), "composed_text", args)
         elif name == "list_dossiers":
             index = state.require_index()
-            result = index.list_dossiers(kind=args.get("kind"))
+            result = surface.paginate(name, index.list_dossiers(kind=args.get("kind")), args)
         elif name == "read_dossier":
             index = state.require_index()
             result = index.read_dossier(args["path"])
@@ -622,8 +653,9 @@ def _call_tool(name: str, args: dict, state: _ServerState) -> dict:
             result = _query_tool(name, args, state)
         elif name == "list_notes":
             index = state.require_index()
-            result = index.list_notes(tag=args.get("tag"), note_type=args.get("type"),
-                                      include_superseded=bool(args.get("include_superseded", False)))
+            result = surface.paginate(name, index.list_notes(
+                tag=args.get("tag"), note_type=args.get("type"),
+                include_superseded=bool(args.get("include_superseded", False))), args)
         else:
             raise _ToolError(f"Unknown tool: {name}")
     except _ToolError:
