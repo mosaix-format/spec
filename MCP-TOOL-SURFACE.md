@@ -105,6 +105,8 @@ Full-text search across the vault. Returns results ranked by relevance.
 | `query` | string | yes | Search query (plain text). |
 | `limit` | integer | no | Maximum results to return. Default: 10. |
 
+**Names first (reference server, #33).** Before ranking text, the reference server returns the notes the query names: a ULID equal to a note's `id`, a note title contained in the query as whole words (longer titles first; a title under 4 characters only when it is the whole query), and a code-like token such as `AB-1234/5` found as a whole token in a note's frontmatter, then in its body. These results come first and carry `match`: `id`, `title` or `code`; the text ranking follows. With `field`, only the text ranking runs. Text ranking alone finds a note named in the question badly (39% in the top 3 on the benchmark corpus, against 100% by title), and splits codes.
+
 **Output:**
 
 ```json
