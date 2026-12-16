@@ -20,40 +20,49 @@ KEY_ALIASES = {
 }
 
 
+def _split_flow(inner: str) -> list[str]:
+    """Split the inside of a flow list or map on the commas at depth 0, outside quotes.
+
+    Same logic as `_split_flow` in audit_reference.py: a quote opens a string only at the start of a
+    value (after `:`, `[`, `{`, `,` or at the start), so `"Acme, Inc."` stays one value.
+    """
+    parts, depth, cur, quote = [], 0, "", ""
+    for ch in inner:
+        if quote:
+            if ch == quote:
+                quote = ""
+        elif ch in "\"'" and (not cur.strip() or cur.rstrip().endswith((":", "[", "{", ","))):
+            quote = ch
+        elif ch in "{[":
+            depth += 1
+        elif ch in "}]":
+            depth -= 1
+        if ch == "," and depth == 0 and not quote:
+            parts.append(cur)
+            cur = ""
+        else:
+            cur += ch
+    parts.append(cur)
+    return parts
+
+
 def _scalar(s: str):
     s = s.strip()
     if not s:
         return ""
-    if (s[0] == s[-1]) and s[0] in "\"'":
+    if (s[0] == s[-1]) and s[0] in "\"'" and len(s) > 1:
         return s[1:-1]
     if s.startswith("[") and s.endswith("]"):
         inner = s[1:-1].strip()
         if not inner:
             return []
-        items, depth, cur, quote = [], 0, "", ""
-        for ch in inner:
-            if quote:
-                if ch == quote:
-                    quote = ""
-            elif ch in "\"'" and not cur.strip():
-                quote = ch
-            elif ch in "{[":
-                depth += 1
-            elif ch in "}]":
-                depth -= 1
-            if ch == "," and depth == 0 and not quote:
-                items.append(_scalar(cur))
-                cur = ""
-            else:
-                cur += ch
-        items.append(_scalar(cur))
-        return items
+        return [_scalar(x) for x in _split_flow(inner)]
     if s.startswith("{") and s.endswith("}"):
         d = {}
-        for part in s[1:-1].split(","):
+        for part in _split_flow(s[1:-1]):
             if ":" in part:
                 k, v = part.split(":", 1)
-                d[k.strip()] = _scalar(v)
+                d[k.strip().strip("\"'")] = _scalar(v)
         return d
     return s
 
