@@ -116,17 +116,14 @@ def flow_list(items) -> str:
     return "[" + ", ".join(json.dumps(x, ensure_ascii=False) for x in items) + "]"
 
 
-def main() -> None:
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--vault", required=True, type=Path)
-    ap.add_argument("--out", required=True, type=Path)
-    args = ap.parse_args()
-    private = load_private(os.environ.get("MOSAIX_BENCH_PRIVATE"))
-    anon = Anonymizer(os.environ.get("MOSAIX_BENCH_SALT", ""), private)
-    erp_key, cat_key = private["erp_source_key"], private["catalogue_source_key"]
+def build(src: Path, out: Path, anon, erp_key: str, cat_key: str, source_name: str | None = None,
+          write_private: bool = True) -> dict:
+    """Write the corpus from a merged vault; return the manifest (also written to corpus.json).
+
+    `anon` is an `Anonymizer` for the private case, or `anonymize.PassThrough` for a corpus that has
+    nothing to hide (the synthetic one, synthetic_corpus.py). `write_private=False` skips `_private/`.
+    """
     ERP, CATALOGUE = anon.text(erp_key), anon.text(cat_key)
-    src: Path = args.vault
-    out: Path = args.out
     if out.exists() and any(out.iterdir()):
         raise SystemExit(f"{out} is not empty: the corpus is built once, into an empty folder")
 
@@ -218,7 +215,7 @@ def main() -> None:
         rel_out = rel_out.replace("catalogo_pdf/", "catalogue_pdf/")
         dst = vault_out / rel_out
         dst.parent.mkdir(parents=True, exist_ok=True)
-        dst.write_text(text, encoding="utf-8")
+        dst.write_text(text, encoding="utf-8", newline="\n")
         texts_out[f"vault/{rel_out}"] = text
         n["out_rel"] = rel_out
         n["out_title"] = str((fm2 or {}).get("title", dst.stem))
@@ -255,7 +252,7 @@ def main() -> None:
         dst = raw / "erp_api" / kind / f"{counter[kind]:05d}.json"
         dst.parent.mkdir(parents=True, exist_ok=True)
         t = anon.text(json.dumps(rec, ensure_ascii=False, indent=1))
-        dst.write_text(t, encoding="utf-8")
+        dst.write_text(t, encoding="utf-8", newline="\n")
         texts_out[f"raw/erp_api/{kind}/{dst.name}"] = t
 
     dossier = next(n for n in notes.values() if n["rel"].startswith("_dossier/dossier_catalogo_pdf"))
@@ -268,7 +265,7 @@ def main() -> None:
             continue
         parts.append(strip_links_section(by_stem[stem]["body"]).strip())
     catalogue = anon.text("\n\n".join(parts)) + "\n"
-    (raw / "catalogue-2022.md").write_text(catalogue, encoding="utf-8")
+    (raw / "catalogue-2022.md").write_text(catalogue, encoding="utf-8", newline="\n")
     texts_out["raw/catalogue-2022.md"] = catalogue
 
     # 5. gold set
@@ -320,23 +317,24 @@ def main() -> None:
     agreements.sort(key=lambda r: (r["sku"], r["attribute"]))
     for name, rows in (("conflicts.jsonl", conflicts), ("agreements.jsonl", agreements)):
         t = "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows)
-        (gold / name).write_text(t, encoding="utf-8")
+        (gold / name).write_text(t, encoding="utf-8", newline="\n")
         texts_out[f"gold/{name}"] = t
 
     # 6. leak report, mapping, manifest
     report = leak_report(texts_out, originals, anon.leak_terms)
-    priv = out / "_private"
-    priv.mkdir(parents=True, exist_ok=True)
-    (priv / "mapping.json").write_text(json.dumps(anon.mapping, indent=1, sort_keys=True), encoding="utf-8")
-    (priv / "dropped_pages.json").write_text(json.dumps(sorted(dropped), indent=1, ensure_ascii=False),
-                                             encoding="utf-8")
-    unmapped = sorted({t for txt in texts_out.values() for t in TOKEN_RE.findall(txt)
-                       if any(c.isdigit() for c in t) and any(c.isalpha() for c in t)
-                       and not re.fullmatch(r"[0-9a-f]{12}|[0-9A-Z]{26}", t)
-                       and t.lower() not in anon._used and len(t) >= 4})
-    (priv / "unmapped_tokens.txt").write_text("\n".join(unmapped), encoding="utf-8")
+    if write_private:
+        priv = out / "_private"
+        priv.mkdir(parents=True, exist_ok=True)
+        (priv / "mapping.json").write_text(json.dumps(anon.mapping, indent=1, sort_keys=True), encoding="utf-8")
+        (priv / "dropped_pages.json").write_text(json.dumps(sorted(dropped), indent=1, ensure_ascii=False),
+                                                 encoding="utf-8")
+        unmapped = sorted({t for txt in texts_out.values() for t in TOKEN_RE.findall(txt)
+                           if any(c.isdigit() for c in t) and any(c.isalpha() for c in t)
+                           and not re.fullmatch(r"[0-9a-f]{12}|[0-9A-Z]{26}", t)
+                           and t.lower() not in anon._used and len(t) >= 4})
+        (priv / "unmapped_tokens.txt").write_text("\n".join(unmapped), encoding="utf-8")
     manifest = {
-        "source_vault": src.name,
+        "source_vault": source_name or src.name,
         "notes_in": len(notes),
         "notes_out": sum(1 for k in texts_out if k.startswith("vault/")),
         "company_pages_dropped": len(dropped),
@@ -352,9 +350,25 @@ def main() -> None:
         "vault_sha256": hashlib.sha256("".join(texts_out[k] for k in sorted(texts_out)
                                                if k.startswith("vault/")).encode()).hexdigest(),
     }
-    (out / "corpus.json").write_text(json.dumps(manifest, indent=1, ensure_ascii=False), encoding="utf-8")
+    (out / "corpus.json").write_text(json.dumps(manifest, indent=1, ensure_ascii=False), encoding="utf-8",
+                                     newline="\n")
+    return manifest
+
+
+def leaked(report: dict) -> bool:
+    return bool(report["brand_hits"] or report["code_hits"] or report["contact_hits"])
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--vault", required=True, type=Path)
+    ap.add_argument("--out", required=True, type=Path)
+    args = ap.parse_args()
+    private = load_private(os.environ.get("MOSAIX_BENCH_PRIVATE"))
+    anon = Anonymizer(os.environ.get("MOSAIX_BENCH_SALT", ""), private)
+    manifest = build(args.vault, args.out, anon, private["erp_source_key"], private["catalogue_source_key"])
     print(json.dumps({k: v for k, v in manifest.items() if k != "sha256"}, indent=1, ensure_ascii=False))
-    if report["brand_hits"] or report["code_hits"] or report["contact_hits"]:
+    if leaked(manifest["leaks"]):
         print("LEAK: something identifying survived, see corpus.json -> leaks", file=sys.stderr)
         sys.exit(2)
 

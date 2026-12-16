@@ -60,7 +60,7 @@ def main() -> None:
              "question": f"What is the {q['attribute']} of the item {q['sku']}?"}
         lines.append(json.dumps(q, ensure_ascii=False))
     text = "\n".join(lines) + "\n"
-    out.write_text(text, encoding="utf-8")
+    out.write_text(text, encoding="utf-8", newline="\n")      # same bytes, same hash, on every OS
     print(f"{len(qs)} questions ({sum(1 for q in qs if q['kind'] == 'C')} C, "
           f"{sum(1 for q in qs if q['kind'] == 'A')} A), sha256 {hashlib.sha256(text.encode()).hexdigest()[:16]}")
 
