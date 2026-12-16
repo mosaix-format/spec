@@ -123,7 +123,7 @@ Tools: `read_note`, `search`, `list_notes`, `query`, `triples`, `entities`, `nei
 |---|---|
 | `parser.py` | `parse_note(path) → Note` |
 | `validator.py` | `validate_note(note)`, `validate_vault(path) → Report` (errors, warnings, info, target) |
-| `_audit.py` | the reference checker, copied verbatim from `audit_reference.py`: same codes, dossiers, 1.x/2.0 handling |
+| `_audit.py` | the reference checker, generated from `audit_reference.py` by `scripts/sync_checker.py` (do not edit it here): same codes, dossiers, 1.x/2.0 handling. The MCP server's `check` uses it too |
 | `crud.py` | `create_note()`, `update_frontmatter()`, `delete_note()` (raises) |
 | `graph.py` | `VaultGraph`: orphans, broken_links, components |
 | `_yaml.py` | Minimal YAML parser (internal, extracted from audit_reference.py) |
