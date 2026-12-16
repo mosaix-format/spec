@@ -1,6 +1,6 @@
 """CLI.
 
-    mosaix check <vault> [--json] [--check-rev] [--verbose] [--target=1.3|2.0]
+    mosaix check <vault> [--json] [--check-rev] [--verbose] [--target=1.3|2.0] [--profile=lite]
     mosaix query <vault> [QUERY] [--filter JSON] [--fields a,b] [--order-by [-]col] [--limit N] [--json|--count]
     mosaix triples <vault> [--from X] [--type T] [--to Y] [--json]
     mosaix entities <vault> [--type T] [--json]
@@ -8,6 +8,8 @@
     mosaix index <vault> [--rebuild]
     mosaix sql <vault> "SELECT …" [--json]
     mosaix search <vault> TEXT [--in QUERY] [--limit N] [--json]
+    mosaix export <vault> OUT --okf [--no-superseded]
+    mosaix questions <vault> [--group entity|sources] [--all] [--json]
     mosaix mcp [vault] [--writable] [--index] [--allow-sql] [--verbose]
 """
 from __future__ import annotations
@@ -38,6 +40,9 @@ def main() -> None:
 
     check.add_argument("--target", default=None, metavar="VERSION",
                        help="Check against this version instead of the one the vault declares (1.3 or 2.0)")
+    check.add_argument("--profile", default="full", choices=["full", "lite"],
+                       help="lite: errors only for frontmatter, id and unresolved links; "
+                            "the other errors are reported as warnings (an entry level, not a spec level)")
 
     q = sub.add_parser("query", help="Query a vault (RFC 0002): one-line syntax or --filter JSON")
     q.add_argument("vault", type=Path)
@@ -87,6 +92,20 @@ def main() -> None:
     se.add_argument("--fields", default="")
     se.add_argument("--json", action="store_true")
 
+    ex = sub.add_parser("export", help="Write a one-way, lossy copy of the vault in another format")
+    ex.add_argument("vault", type=Path)
+    ex.add_argument("out", type=Path, help="a new or empty directory, outside the vault")
+    ex.add_argument("--okf", action="store_true", required=True,
+                    help="as an Open Knowledge Format v0.3 bundle (the only format for now)")
+    ex.add_argument("--no-superseded", action="store_true", help="leave out retired notes (R7)")
+
+    qs = sub.add_parser("questions", help="Open questions (ledger entries and to-confirm notes), optionally grouped")
+    qs.add_argument("vault", type=Path)
+    qs.add_argument("--group", nargs="?", const="entity", default=None, choices=["entity", "sources"],
+                    help="group by entity (default) or by the competing sources")
+    qs.add_argument("--all", action="store_true", help="include closed ledger entries")
+    qs.add_argument("--json", action="store_true", help="Output JSON")
+
     mc = sub.add_parser("mcp", help="Start the reference MCP server on stdio (read-only unless --writable)")
     mc.add_argument("vault", nargs="?", default=None,
                     help="Vault to load (optional: the switch_vault tool loads one at runtime)")
@@ -99,6 +118,10 @@ def main() -> None:
     if args.command == "mcp":
         _mcp(args)
         return
+    if args.command == "export":
+        sys.exit(_export(args))
+    if args.command == "questions":
+        sys.exit(_questions(args))
     if args.command is None:
         parser.print_help()
         sys.exit(0)
@@ -108,7 +131,8 @@ def main() -> None:
     # command == "check"
     vault = args.vault.resolve()
     exclude = tuple(x.strip() for x in args.exclude.split(",") if x.strip())
-    report = validate_vault(vault, check_rev=args.check_rev, exclude=exclude, target=args.target)
+    report = validate_vault(vault, check_rev=args.check_rev, exclude=exclude, target=args.target,
+                            profile=args.profile)
 
     if args.json:
         data = {
@@ -120,10 +144,14 @@ def main() -> None:
             "declared": report.declared,
             "would_fail_2_0": report.would_fail_2_0,
             "conformant": report.conformant,
+            "profile": report.profile,
+            "demoted": report.demoted,
         }
         print(_json.dumps(data, ensure_ascii=False, indent=2))
     else:
         status = "CONFORMANT" if report.conformant else "NOT CONFORMANT"
+        if report.profile != "full":
+            status += f" ({report.profile} profile: {report.demoted} error(s) reported as warnings)"
         print(f"Mosaix {report.target} audit — {vault}" + (f" (declares {report.declared})" if report.declared else ""))
         print(f"errors: {len(report.errors)}  warnings: {len(report.warnings)}  info: {len(report.info)}  {status}")
         if report.would_fail_2_0:
@@ -170,6 +198,47 @@ def _table(rows: list[dict]) -> str:
     width = [min(60, max(len(c), *(len(row[i]) for row in cells))) for i, c in enumerate(cols)]
     fmt = lambda vals: "  ".join(v[:w].ljust(w) for v, w in zip(vals, width)).rstrip()
     return "\n".join([fmt(cols), fmt(["-" * w for w in width])] + [fmt(r) for r in cells])
+
+
+def _export(args) -> int:
+    from .export_okf import export_okf
+    try:
+        rep = export_okf(args.vault, args.out, include_superseded=not args.no_superseded)
+    except ValueError as exc:
+        print(f"mosaix export: {exc}", file=sys.stderr)
+        return 2
+    print(f"OKF bundle: {rep.out}")
+    print(f"  {rep.concepts} concept(s), {rep.links} link(s), {rep.assets} asset(s), {rep.indexes} index.md")
+    if rep.renamed:
+        print(f"  renamed (reserved in OKF): " + ", ".join(f"{a} -> {b}" for a, b in rep.renamed))
+    if rep.unresolved:
+        print(f"  {len(rep.unresolved)} wikilink(s) resolve to nothing: written as plain text")
+    print("One-way and lossy: the vault stays the source of truth.")
+    return 0
+
+
+def _questions(args) -> int:
+    from .questions import collect, group
+    items = collect(args.vault.resolve(), include_closed=args.all)
+    if args.group:
+        groups = group(items, args.group)
+        if args.json:
+            print(_json.dumps(groups, ensure_ascii=False, indent=2))
+        else:
+            print(f"{len(items)} open item(s) in {len(groups)} group(s) by {args.group}")
+            for g in groups:
+                print(f"\n{g['key'] or '(nothing to group on)'} — {g['count']}")
+                for i in g["items"]:
+                    print(f"  [{i['kind']}] {i['ref']}  ({i['path']})")
+        return 0
+    if args.json:
+        print(_json.dumps([i.to_dict() for i in items], ensure_ascii=False, indent=2))
+    else:
+        print(f"{len(items)} open item(s)")
+        for i in items:
+            extra = f"  sources: {'; '.join(i.sources)}" if i.sources else ""
+            print(f"  [{i.kind}] {i.ref}  ({i.path}){extra}")
+    return 0
 
 
 def _query_commands(args) -> int:
