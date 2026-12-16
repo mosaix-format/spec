@@ -49,7 +49,7 @@ python -m pytest mosaix-py/tests mosaix_mcp/tests       # library and MCP server
 python tests/run_conformance.py                         # checker against the conformance corpus (51 cases)
 ```
 
-Keep the tools standard-library only. `audit_reference.py` is vendored, byte for byte, as `mosaix-py/src/mosaix/_audit.py`, `mosaix_mcp/_audit.py` and `skill/mosaix-audit/scripts/`: copy it to all of them when it changes (a test checks it).
+Keep the tools standard-library only. Edit the checker only in `audit_reference.py`, then run `python scripts/sync_checker.py`: it writes the copies that ship it (`mosaix-py/src/mosaix/_audit.py`, `skill/mosaix-audit/scripts/`, `site/`). A test and CI (`--check`) fail if a copy differs. The MCP server has no copy: it imports the checker from the library.
 
 ## What this repository is not
 
