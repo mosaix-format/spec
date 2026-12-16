@@ -1,7 +1,7 @@
 """validate_note(note) and validate_vault(path) → Report.
 
-validate_vault runs the reference checker (`_audit.py`, a verbatim copy of the repository's
-`audit_reference.py`, kept identical by tests/test_audit_sync.py), so the library and the
+validate_vault runs the reference checker (`_audit.py`, generated from the repository's
+`audit_reference.py` by scripts/sync_checker.py and guarded by tests/test_audit_sync.py), so the library and the
 checker always give the same verdict: same codes, same version handling (a vault declaring
 1.x is checked with the 1.x rules), dossiers included.
 

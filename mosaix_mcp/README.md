@@ -34,6 +34,9 @@ python -m mosaix_mcp /path/to/vault
 python -m mosaix_mcp /path/to/vault --index
 python -m mosaix_mcp /path/to/vault --allow-sql
 
+# 4 tools instead of the full set (search, read_note, query, write_note); also MOSAIX_MCP_PROFILE=lite
+python -m mosaix_mcp /path/to/vault --writable --profile lite
+
 # Verbose error output on stderr
 python -m mosaix_mcp /path/to/vault --verbose
 ```
@@ -318,8 +321,9 @@ to `PYTHONPATH`.
   Sufficient for all Mosaix frontmatter structures; no general YAML needed.
 - **Aliases**: Italian key aliases (`titolo`, `riassunto`, …) are accepted transparently,
   same as the reference checker.
-- **Check**: inline implementation of §10 core rules (E001–E015, W003–W004).
-  Does not require `audit_reference.py` at runtime.
+- **Check**: the reference checker, imported from the `mosaix-format` library
+  (`mosaix._audit`, generated from `audit_reference.py`): same codes and verdict.
+  From a clone, the sibling `mosaix-py/src` is used.
 - **Scope**: read, write, search, compose, check, list, reindex. No enrichment, no vector
   store, no embedding, no retrieval ranking — those are implementation concerns (§8).
 
