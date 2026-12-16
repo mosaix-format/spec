@@ -184,3 +184,24 @@ the two modes and the output format. Tool calls checked: all chains followed the
 - **A small model and the table.** Gemma 2B with the text table (2 chains) fell on filters
   (recall 0.35 → 0.03); the same `title (file)` label was used, so that run does not separate the
   table from the label.
+
+### The same text format with GPT-6 Luna (2026-12-16, paid, 0.19 USD approved at a 0.40 cap)
+
+Chains sd01 and sd02 of the fresh set (80 turns), reasoning off. The other two cells are the
+earlier Luna runs, scored again on the same two chains. Costs are from tokens at list price.
+
+| Luna, sd01–sd02 | Basic Memory | Mosaix JSON | Mosaix text |
+|---|---|---|---|
+| turn_ok | 0.825 | 0.875 | **0.963** |
+| sources (S) correct | 0.50 | 0.50 | 0.62 |
+| comparisons (X) correct | 1.0 | 0.50 | 1.0 |
+| filters (F) correct | 0 | 0.50 | 1.0 |
+| input tokens | 0.97M | 3.42M | 1.84M |
+| cost | 0.10 USD | 0.35 USD | 0.19 USD |
+
+- **Text halves the cost of Mosaix** (−46% input tokens) and raises its score. Mosaix still costs
+  1.9 times as much as Basic Memory, for 0.96 against 0.83.
+- **Luna was not misled by the "code" wording** that misled Sonnet: its comparisons and filters
+  name the items as the gold expects.
+- **Two chains only**, so each kind has few turns (4 comparisons, 8 filters, 8 source turns). The direction is
+  clear; the size of each gap is not.
