@@ -73,6 +73,9 @@ python -m mosaix_mcp /path/to/vault --verbose
 
 Returns `{frontmatter: {...}, body: "...", path: "..."}`.  
 Accepts relative paths from vault root or bare stem names (`§3 The note`).
+`view: "lite"` returns text instead: the body, `status` when not the vault's default,
+`source_ref` and, only when the sources disagree, each value with its source. It has no `version`:
+read with the default `view: "full"` before `write_note`.
 
 ### `history`
 
@@ -188,6 +191,9 @@ it: deletion is not recoverable.
 `field` is optional. Without it, searches `summary + keywords + title`.  
 Allowed values: `summary`, `keywords`, `entities`, `title`, `body`.  
 Returns up to 20 results: `[{path, title, summary, score}]`.  
+`format: "text"` (also on `query` and `list_notes`) returns one line per note, each value after
+its field name, instead of JSON: shorter for a model to read. When the query is exactly a note's
+title, the other hits come as titles only.  
 Retired notes (`status: superseded`) are **excluded by default** — they are history, not
 current content. Pass `include_superseded: true` to search them too, or use `history` to see
 a note's version chain.

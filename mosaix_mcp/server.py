@@ -7,10 +7,10 @@ import traceback
 from pathlib import Path
 from typing import Any
 
-from . import surface
+from . import surface, textout
 
 PROTOCOL_VERSION = "2024-11-05"
-SERVER_INFO = {"name": "mosaix-mcp", "version": "2.1.2"}
+SERVER_INFO = {"name": "mosaix-mcp", "version": "2.1.3"}
 
 # Instructions sent to the AI on initialize — teaches the Mosaix Format rules
 # so the AI can write conformant notes without reading the spec externally.
@@ -73,14 +73,18 @@ TOOLS = [
     },
     {
         "name": "read_note",
-        "description": "Read a Mosaix note. Returns parsed frontmatter, body, and path.",
+        "description": (
+            "Read a Mosaix note: frontmatter, body, path, version. view lite: body, source and "
+            "disagreeing values as text, no version: use full before write_note."
+        ),
         "inputSchema": {
             "type": "object",
             "properties": {
                 "path": {
                     "type": "string",
                     "description": "Relative path from vault root (e.g. 'spec/§3 The note.md') or just stem name.",
-                }
+                },
+                "view": {"type": "string", "enum": ["full", "lite"], "default": "full"},
             },
             "required": ["path"],
         },
@@ -174,6 +178,8 @@ TOOLS = [
                 "include_superseded": {"type": "boolean", "default": False,
                                        "description": "Include retired notes (status: superseded). "
                                                       "Excluded by default: they are history."},
+                "format": {"type": "string", "enum": ["json", "text"], "default": "json",
+                           "description": "text: lines to read; json: for programs"},
             },
             "required": ["query"],
         },
@@ -298,6 +304,8 @@ TOOLS = [
                            "description": "Extra columns per row, e.g. [\"summary\", \"as_of\", \"entities\"]"},
                 "order_by": {"type": "string", "description": "Column, '-column' for descending"},
                 "limit": {"type": "integer", "default": 50},
+                "format": {"type": "string", "enum": ["json", "text"], "default": "json",
+                           "description": "text: lines to read; json: for programs"},
             },
         },
     },
@@ -351,6 +359,8 @@ TOOLS = [
                 "include_superseded": {"type": "boolean", "default": False,
                                        "description": "Include retired notes (status: superseded). "
                                                       "Excluded by default: they are history."},
+                "format": {"type": "string", "enum": ["json", "text"], "default": "json",
+                           "description": "text: lines to read; json: for programs"},
             },
         },
     },
@@ -519,14 +529,26 @@ def _query_engine():
     raise _ToolError("The query tools need the mosaix-format library: pip install 'mosaix-format>=2.1'")
 
 
+def _qvault(state: _ServerState, engine) -> Any:
+    """The library's view of the vault, always on the current files (with --index: only what changed)."""
+    if state.qvault is None or state.qvault.root != state.vault_path:
+        state.qvault = engine.Vault(state.vault_path, index=state.use_index)
+    else:
+        state.qvault.refresh()
+    return state.qvault
+
+
+def _read_lib():
+    """`mosaix.read`, the text a model is sent (#60); found as the query engine is."""
+    _query_engine()
+    from mosaix import read
+    return read
+
+
 def _query_tool(name: str, args: dict, state: _ServerState) -> Any:
     engine = _query_engine()
     try:
-        if state.qvault is None or state.qvault.root != state.vault_path:
-            state.qvault = engine.Vault(state.vault_path, index=state.use_index)
-        else:
-            state.qvault.refresh()   # always the current files (with --index: only what changed)
-        vault = state.qvault
+        vault = _qvault(state, engine)
         if name in surface.OWN_LIMIT:
             args = surface.clamp_limit(name, args)
         if name == "sql":
@@ -577,7 +599,10 @@ def _call_tool(name: str, args: dict, state: _ServerState) -> dict:
     if state.profile == "lite" and name not in surface.LITE_TOOLS:
         raise _ToolError(f"PERMISSION_DENIED: {name} is not in the lite profile "
                          f"({', '.join(surface.LITE_TOOLS)}). Restart without --profile lite.")
+    text = None   # format: text / view: lite answer as plain text (#60)
     try:
+        if name in ("search", "query", "list_notes"):
+            as_text = textout.check(args, "format", textout.FORMATS) == "text"
         if name == "switch_vault":
             vault_path = Path(args["vault_path"])
             count = state.load_vault(vault_path)
@@ -596,7 +621,15 @@ def _call_tool(name: str, args: dict, state: _ServerState) -> dict:
             result = index.history(args["path"])
         elif name == "read_note":
             index = state.require_index()
-            result = surface.cap_text(name, index.read_note(args["path"]), "body", args)
+            if textout.check(args, "view", textout.VIEWS) == "lite":
+                note = index.read_note(args["path"])
+                lite = textout.lite_note(_read_lib(), _qvault(state, _query_engine()), note["path"])
+                capped = surface.cap_text(name, {"body": lite}, "body", args)
+                text = capped["body"]
+                if capped.get("truncated"):
+                    text += f"\n[{capped['total_chars']} characters; more with offset {capped['next_offset']}]"
+            else:
+                result = surface.cap_text(name, index.read_note(args["path"]), "body", args)
         elif name == "write_note":
             if not state.writable:
                 raise _ToolError("Server is read-only. Restart with --writable to enable writes.")
@@ -623,6 +656,8 @@ def _call_tool(name: str, args: dict, state: _ServerState) -> dict:
             result = surface.paginate(name, index.search(
                 args["query"], field=args.get("field"),
                 include_superseded=bool(args.get("include_superseded", False))), args)
+            if as_text:
+                text = textout.listing(_read_lib(), result, exact=args["query"])
         elif name == "compose":
             index = state.require_index()
             mode = args.get("mode", "text")
@@ -652,11 +687,15 @@ def _call_tool(name: str, args: dict, state: _ServerState) -> dict:
         elif name in ("query", "triples", "entities", "neighbours", "sql"):
             state.require_index()
             result = _query_tool(name, args, state)
+            if name == "query" and as_text:
+                text = textout.query_rows(_read_lib(), result)
         elif name == "list_notes":
             index = state.require_index()
             result = surface.paginate(name, index.list_notes(
                 tag=args.get("tag"), note_type=args.get("type"),
                 include_superseded=bool(args.get("include_superseded", False))), args)
+            if as_text:
+                text = textout.listing(_read_lib(), result)
         else:
             raise _ToolError(f"Unknown tool: {name}")
     except _ToolError:
@@ -664,4 +703,6 @@ def _call_tool(name: str, args: dict, state: _ServerState) -> dict:
     except (KeyError, ValueError) as exc:
         raise _ToolError(str(exc)) from exc
 
+    if text is not None:
+        return {"content": [{"type": "text", "text": text}]}
     return {"content": [{"type": "text", "text": json.dumps(result, ensure_ascii=False, default=str)}]}
