@@ -93,11 +93,23 @@ def answer_json(text: str, tid: str) -> dict:
     return {"id": tid, "reply": text}
 
 
+def tool_commands(head: str) -> str:
+    """The instructions with each search command written as the tool call it is in these runs
+    (`vault_search turn=<turn id> query="..."`), not as the shell line a subagent runs: the long
+    script and cell paths are left out. The same for every format (--tool-commands)."""
+    head = re.sub(r'python "[^"]*vault_search\.py" --cell "[^"]*" --turn <turn id>', "vault_search turn=<turn id>", head)
+    head = re.sub(r'--(query|where|fields|attribute) "', r'\1="', head)
+    head = re.sub(r'--(query|where|fields|attribute)\b', r'\1', head)
+    return head.replace(" with the command below, run with\nthe Bash tool", " with the tool below")
+
+
 def run_chain(task: dict, cell: Path, client: OpenAIChat, schema: bool, log, suffix: str = "",
-              meter: Meter | None = None, tot: dict | None = None) -> dict:
+              meter: Meter | None = None, tot: dict | None = None, short: bool = False) -> dict:
     """suffix ends every user message: "/no_think" turns a Qwen3 model's reasoning off."""
     d = Path(task["dir"])
     head = (d / "t01.md").read_text(encoding="utf-8").split("# Turn 1")[0].strip()
+    if short:
+        head = tool_commands(head)
     msgs = [{"role": "system", "content": head + "\n\n" + NOTE}]
     tools = [tool_for(schema)]
     tot = tot if tot is not None else {}
@@ -195,6 +207,8 @@ def main() -> None:
     ap.add_argument("--spent", type=float, default=0.0, help="already spent of the cap (a round of several calls)")
     ap.add_argument("--i-have-approval", action="store_true",
                     help="a paid run (a server not on this machine) needs the owner's approval of the amount")
+    ap.add_argument("--tool-commands", action="store_true",
+                    help="write the instructions' search commands as tool calls, without paths (every format)")
     ap.add_argument("--no-think", action="store_true",
                     help="end every user message with /no_think (Qwen3): the same model without reasoning")
     a = ap.parse_args()
@@ -227,7 +241,8 @@ def main() -> None:
             t0 = time.time()
             tot = {}
             try:
-                run_chain(task, a.export.resolve(), client, schema, log, "\n/no_think" if a.no_think else "", meter, tot)
+                run_chain(task, a.export.resolve(), client, schema, log, "\n/no_think" if a.no_think else "", meter, tot,
+                          short=a.tool_commands)
             except BudgetReached as exc:
                 stopped = str(exc)
                 log({"event": "stopped", "reason": stopped})
@@ -238,7 +253,7 @@ def main() -> None:
         if stopped:
             break
     (a.export / f"usage-{re.sub(r'[^A-Za-z0-9.-]+', '_', a.model)}.json").write_text(
-        json.dumps({"model": a.model, "base_url": a.base_url, "no_think": a.no_think, "reasoning": client.reasoning,
+        json.dumps({"model": a.model, "base_url": a.base_url, "no_think": a.no_think, "tool_commands": a.tool_commands, "reasoning": client.reasoning,
                     "prices_per_mtok": {"in": a.price_in, "out": a.price_out}, "budget": a.budget,
                     "spent": round(meter.spent - a.spent, 4) if meter else 0.0,  # this call only
                     "spent_before": a.spent, "stopped": stopped, "chains": usage}, indent=1), encoding="utf-8")

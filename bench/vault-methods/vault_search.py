@@ -58,7 +58,19 @@ def main() -> None:
     if schema:
         try:
             lite = render != "json" and not fields           # a note read directly: body + lite fields
-            if a.where.strip():
+            if render == "lean":                              # the library's text for models
+                from mosaix.read import default_status, note_text, rows_text
+                v = vr.reader.v
+                if a.where.strip():
+                    rows = v.query(a.where, fields=fields or ["status"], limit=WHERE_LIMIT)
+                    ctx = rows_text(rows)
+                else:
+                    hits, _ = vr.index.search(a.query, vr.top)
+                    stems = [Path(h["id"]).stem for h in hits]
+                    ctx = note_text(v, stems, fields=("status", "source_ref", "cataloghi"), exact=a.query) \
+                        if lite else rows_text(v.query({"paths": stems}, fields=fields),
+                                               exact=a.query)
+            elif a.where.strip():
                 rows = vr.reader.v.query(a.where, fields=fields or (["status"] if lite else []), limit=WHERE_LIMIT)
                 ctx = mx_rows(rows, render)
             else:
