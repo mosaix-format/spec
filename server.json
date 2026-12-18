@@ -8,13 +8,13 @@
     "url": "https://github.com/mosaix-format/spec",
     "source": "github"
   },
-  "version": "2.1.2",
+  "version": "2.1.3",
   "packages": [
     {
       "registryType": "pypi",
       "registryBaseUrl": "https://pypi.org",
       "identifier": "mosaix-format",
-      "version": "2.1.2",
+      "version": "2.1.3",
       "runtimeHint": "uvx",
       "transport": {
         "type": "stdio"
