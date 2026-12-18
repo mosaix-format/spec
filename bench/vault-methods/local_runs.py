@@ -107,6 +107,17 @@ Meta note of the vault:
 
 {meta}"""
 
+# lean reads (2026-12-18, issue #60, mosaix.read): the library's text for models. Same commands;
+# what they print leaves out what the model can assume or did not ask for
+SCHEMA_RULES_LEAN = SCHEMA_RULES_TEXT.replace(
+    "One search per item",
+    "What they print: a note read directly without status has the default status; values_by_source\n"
+    "shows only the attributes you asked for, when you asked for some, and none when they agree;\n"
+    "when --query is exactly a note's name, that note is printed in full and the other notes found\n"
+    "by their names only.\n"
+    "One search per item")
+assert SCHEMA_RULES_LEAN != SCHEMA_RULES_TEXT
+
 
 def user_text(q: dict, ctx: str) -> str:
     hist = "".join(f"{m['role']}: {m['content']}\n" for m in q.get("history") or [])
@@ -140,7 +151,13 @@ def export(a) -> None:
         if a.access == "schema":
             note_file = a.meta_note or a.vaults / a.vault / "_meta" / "Conventions.md"
             note = note_file.read_text(encoding="utf-8")
-            head += "\n" + (SCHEMA_RULES if a.render == "json" else SCHEMA_RULES_TEXT).format(script=HERE / "vault_search.py", cell=out.resolve(),
+            if a.render == "lean":                  # the meta note as the library serves it to a model
+                if a.meta_note:
+                    raise SystemExit("--meta-note is not read with --render lean")
+                from mosaix.read import meta_text
+                note = meta_text(vr.reader.v)
+            rules = {"json": SCHEMA_RULES, "lean": SCHEMA_RULES_LEAN}.get(a.render, SCHEMA_RULES_TEXT)
+            head += "\n" + rules.format(script=HERE / "vault_search.py", cell=out.resolve(),
                                                family=family, meta=note.strip()) + "\n"
         else:
             head += "\n" + SEARCH_RULES.format(script=HERE / "vault_search.py", cell=out.resolve(),
@@ -284,8 +301,9 @@ def main() -> None:
     e.add_argument("--batch", type=int, default=25)
     e.add_argument("--limit", type=int, default=0, help="the first N questions or chains")
     e.add_argument("--out", type=Path, required=True)
-    e.add_argument("--render", choices=["lines", "table", "json"], default="lines",
-                   help="how Mosaix records reach the model: text lines or a table, or JSON (exports before 2026-12-15)")
+    e.add_argument("--render", choices=["lines", "table", "json", "lean"], default="lines",
+                   help="how Mosaix records reach the model: text lines or a table, or JSON (exports before "
+                        "2026-12-15); lean: the library's text for models (mosaix.read, 2026-12-18)")
     e.add_argument("--self-search", action="store_true",
                    help="chains: the turn files hold only the question; the subagent searches the vault "
                         "itself with vault_search.py")

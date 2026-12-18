@@ -130,7 +130,10 @@ Tools: `read_note`, `search`, `list_notes`, `query`, `triples`, `entities`, `nei
 | `graph.py` | `VaultGraph`: orphans, broken_links, components |
 | `_yaml.py` | Minimal YAML parser (internal, extracted from audit_reference.py) |
 | `query/` | `Vault`: query model (`model.py`), filter semantics (`filter.py`), one-line syntax (`syntax.py`), SQLite/FTS5 index (`index.py`) |
-| `cli.py` | `mosaix check`, `query`, `triples`, `entities`, `index`, `sql`, `search` |
+| `read.py` | What a model is sent: query records as text, leaving out what was not asked (`rows_text`), a note read directly as its body plus status, source and conflicts (`note_text`), the meta note without its bookkeeping (`meta_text`). Queries and extraction stay structured |
+| `cli.py` | `mosaix check`, `query`, `triples`, `entities`, `index`, `sql`, `search`, `export`, `questions` |
+| `export_okf.py` | `mosaix export --okf`: one-way, lossy export as an Open Knowledge Format v0.3 bundle |
+| `questions.py` | Open questions (ledger entries, `to-confirm` notes), grouped by entity or by sources; output only |
 
 ## License
 
