@@ -136,6 +136,8 @@ def main() -> None:
         sys.exit(_questions(args))
     if args.command == "reconcile":
         sys.exit(reconcile_cli.run(args))
+    if args.command == "resolve":
+        sys.exit(reconcile_cli.run_resolve(args))
     if args.command is None:
         parser.print_help()
         sys.exit(0)

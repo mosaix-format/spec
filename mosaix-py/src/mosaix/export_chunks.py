@@ -64,6 +64,8 @@ def _values_lines(header: list[str], rows: list[list[str]]) -> list[str]:
         else:
             said = "; ".join(f"{s} {v}" for s, v in vals)
             word = _STATUS_WORDS.get(verdict, "")
+            if verdict.startswith("decided: "):
+                word = f"the sources differ; decided: {verdict[9:]} holds"
             out.append(f"{attr}: {said}" + (f" ({word})" if word else ""))
     return out
 

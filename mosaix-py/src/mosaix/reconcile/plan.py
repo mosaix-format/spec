@@ -86,6 +86,8 @@ class Record:
     conflicts: list[str] = field(default_factory=list)
     precision_only: list[str] = field(default_factory=list)
     agreed: list[str] = field(default_factory=list)
+    decided: dict = field(default_factory=dict)      # attribute → the decision that holds (decide.py)
+    reopened: dict = field(default_factory=dict)     # attribute → a decision the sources no longer match
 
     @property
     def values_by_source(self) -> dict[str, dict[str, str]]:

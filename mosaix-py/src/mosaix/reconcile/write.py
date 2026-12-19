@@ -25,6 +25,7 @@ from pathlib import Path
 
 from .. import _audit, crud
 from ..safe_io import file_version
+from .decide import CARRIED, apply_decisions, read_decisions
 from .plan import Plan, Problem, Record, safe_stem
 from .values import unitless
 
@@ -53,6 +54,13 @@ def q(s) -> str:
 
 def flow(items) -> str:
     return "[" + ", ".join(q(x) for x in items) + "]"
+
+
+def flow_map(vbs: dict) -> str:
+    """`values_by_source` on one line."""
+    return "{" + ", ".join(
+        f"{q(a)}: {{" + ", ".join(f'{q(s)}: "{str(v).replace(chr(34), chr(39))}"' for s, v in by.items()) + "}"
+        for a, by in vbs.items()) + "}"
 
 
 def cell(s) -> str:
@@ -112,6 +120,8 @@ def moc_stem(plan: Plan) -> str:
 def _status_word(rec: Record, attr: str) -> str:
     if attr in rec.conflicts:
         return "**differs**"
+    if attr in rec.decided:
+        return f"decided: {cell(rec.decided[attr].kept)}"
     if attr in rec.precision_only:
         return "same once rounded"
     if attr in rec.agreed:
@@ -145,8 +155,11 @@ def record_note(plan: Plan, rec: Record, updated: str) -> str:
     if rec.conflicts:
         lines += ["## To confirm", ""]
         for attr in rec.conflicts:
-            lines.append(f"- {attr}: " + "; ".join(f"{s} {v}" for s, v in rec.values[attr].items()) + ".")
+            lines.append(f"- {attr}: " + "; ".join(f"{s} {v}" for s, v in rec.values[attr].items()) + "."
+                         + (f" {rec.reopened[attr].quote()}" if attr in rec.reopened else ""))
         lines.append("")
+    if rec.decided:
+        lines += ["## Decided", ""] + [rec.decided[a].note_line() for a in rec.values if a in rec.decided] + [""]
     lines += ["## Sources", ""]
     for n in names:
         if n in rec.sources:
@@ -157,16 +170,17 @@ def record_note(plan: Plan, rec: Record, updated: str) -> str:
     lines += ["", f"Listed in [[{moc_stem(plan)}]]."]
     body = "\n".join(lines) + "\n"
 
-    n_conf = len(rec.conflicts)
-    both = len(rec.conflicts) + len(rec.agreed) + len(rec.precision_only)
+    differing = [a for a in rec.values if a in rec.conflicts or a in rec.decided]
+    n_conf = len(differing)
+    both = n_conf + len(rec.agreed) + len(rec.precision_only)
     summary = (f"{rec.title}: {e.type} record {rec.key_id} from {m.primary.name}"
                + (f", group {rec.group}" if rec.group else "") + ". "
                + (f"Also in {', '.join(n for n in present if n != m.primary.name)}. " if len(present) > 1
                   else "No other source has it. ")
-               + (f"{n_conf} of {both} value(s) both report differ: {', '.join(rec.conflicts)}."
+               + (f"{n_conf} of {both} value(s) both report differ: {', '.join(differing)}."
                   if n_conf else (f"The sources agree on the {both} value(s) they both report." if both else "")))
     kws = fit_keywords([rec.title, *[v for f, v in rec.fields.items() if f in e.id], rec.group, e.type,
-                        *present, *[unitless(a) for a in rec.conflicts]])
+                        *present, *[unitless(a) for a in differing]])
     fm: list[tuple[str, str]] = [
         ("title", q(rec.title)), ("id", record_id(plan, rec)), ("type", q(e.type)), ("updated", updated),
         ("tags", flow(e.tags or [e.type])), ("status", "to-confirm" if rec.conflicts else "sourced"),
@@ -179,9 +193,7 @@ def record_note(plan: Plan, rec: Record, updated: str) -> str:
         if v and _KEY.fullmatch(f) and f not in _RESERVED and f != "description":
             fm.append((f, q(v)))
     if rec.conflicts:
-        fm.append(("values_by_source", "{" + ", ".join(
-            f"{q(a)}: {{" + ", ".join(f'{q(s)}: "{str(v).replace(chr(34), chr(39))}"' for s, v in rec.values[a].items()) + "}"
-            for a in rec.conflicts) + "}"))
+        fm.append(("values_by_source", flow_map({a: rec.values[a] for a in rec.conflicts})))
     return note_text(fm, body)
 
 
@@ -193,7 +205,7 @@ def moc_note(plan: Plan, updated: str, note_id: str) -> str:
     lines = [f"# {e.type} records", "",
              f"{len(plan.records)} record(s) from {plan.mapping.primary.name}, reconciled with "
              f"{', '.join(s.name for s in plan.mapping.secondary)}. "
-             f"{plan.stats['conflict_records']} to confirm. Decisions and join problems: [[Open questions]].", ""]
+             f"{sum(1 for r in plan.records if r.conflicts)} to confirm. Decisions and join problems: [[Open questions]].", ""]
     for g in sorted(by_group, key=str.casefold):
         if g:
             lines += [f"## {g}", ""]
@@ -324,6 +336,15 @@ def ledger_entries(plan: Plan, stems: dict[str, str]) -> dict[str, tuple[str, st
     return out
 
 
+def _with_lines(text: str, lines: list[str]) -> str:
+    """An entry's text with `lines` (decisions, reopenings) put back before its status."""
+    if not lines:
+        return text
+    out = text.split("\n")
+    at = next((i for i, x in enumerate(out) if re.match(r"(?i)^- Status:", x)), len(out))
+    return "\n".join(out[:at] + lines + out[at:])
+
+
 def merge_ledger(existing_body: str | None, entries: dict[str, tuple[str, str]], today: str) -> tuple[str, dict]:
     """The ledger body after this run, and what changed. Entries without a tool id are a
     person's: kept as they are. A tool entry already closed is kept as it is. An open tool
@@ -331,7 +352,7 @@ def merge_ledger(existing_body: str | None, entries: dict[str, tuple[str, str]],
     head, old = split_ledger(existing_body or "# Open questions\n")
     if not head.strip():
         head = "# Open questions"
-    counts = {"opened": 0, "kept": 0, "closed": 0, "decided": 0}
+    counts = {"opened": 0, "kept": 0, "closed": 0, "decided": 0, "reopened": 0}
     out: list[tuple[str, str]] = []
     seen: set[str] = set()
     for heading, text in old:
@@ -340,11 +361,18 @@ def merge_ledger(existing_body: str | None, entries: dict[str, tuple[str, str]],
             out.append((heading, text))
             continue
         seen.add(eid)
+        carried = [x for x in text.split("\n") if CARRIED.match(x)]
         if entry_status(text) in CLOSED:
-            out.append((heading, text))
-            counts["decided"] += 1
+            fresh = [x for x in entries.get(eid, ("", ""))[1].split("\n") if x.startswith("- [[")]
+            if any(x not in text for x in fresh):      # the sources say something it did not have
+                out.append((entries[eid][0], _with_lines(entries[eid][1], carried + [
+                    f"- {today}: reopened: the sources give values this entry did not have when it was closed."])))
+                counts["reopened"] += 1
+            else:
+                out.append((heading, text))
+                counts["decided"] += 1
         elif eid in entries:
-            out.append(entries[eid])
+            out.append((entries[eid][0], _with_lines(entries[eid][1], carried)))
             counts["kept"] += 1
         else:
             text = re.sub(r"(?im)^- Status:\s*open\s*$",
@@ -426,6 +454,10 @@ def render(plan: Plan, vault: Path | str, today: str | None = None) -> tuple[dic
     root = Path(vault)
     today = today or datetime.date.today().isoformat()
     files: dict[str, str] = {}
+    ledger_rel = find_ledger(root)
+    old_ledger = _read(root / ledger_rel)
+    old_body = old_ledger.split("\n---\n", 1)[1] if old_ledger and "\n---\n" in old_ledger else None
+    decisions = apply_decisions(plan, read_decisions(old_body))     # what a person already decided holds
     counts = {"created": 0, "updated": 0, "unchanged": 0, "name_taken": 0}
     taken: list[Problem] = []
     stems = {r.key_id: r.stem for r in plan.records}
@@ -471,13 +503,10 @@ def render(plan: Plan, vault: Path | str, today: str | None = None) -> tuple[dic
     keep_date(moc_rel, lambda d: moc_note(shown, d, moc_id))
     for rel, text in scaffold(plan, today, need - {"ledger"}).items():
         files[rel] = text
-    ledger_rel = find_ledger(root)
-    old_ledger = _read(root / ledger_rel)
-    old_body = old_ledger.split("\n---\n", 1)[1] if old_ledger and "\n---\n" in old_ledger else None
     body, lcounts = merge_ledger(old_body, ledger_entries(plan, stems), today)
     if old_ledger is None or body.rstrip() != (old_body or "").rstrip():
         files[ledger_rel] = ledger_note(plan, old_ledger, body, today)
-    return files, {**counts, "ledger": lcounts, "ledger_path": ledger_rel, "files_written": len(files)}
+    return files, {**counts, **decisions, "ledger": lcounts, "ledger_path": ledger_rel, "files_written": len(files)}
 
 
 def apply(plan: Plan, vault: Path | str, today: str | None = None, check: bool = True) -> dict:

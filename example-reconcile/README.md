@@ -65,3 +65,18 @@ Then query it:
 mosaix query my-vault "type:product status:to-confirm" --fields category,values_by_source
 mosaix questions my-vault --group sources
 ```
+
+## Deciding
+
+The tool records, a person decides:
+
+```bash
+mosaix resolve vault "FL-0040 Durum semolina" --attribute "Pack size (kg)" \
+  --keep "purchasing export" --by "Ada Rossi" --why "the 20 kg pack is what arrives"
+```
+
+The ledger entry gets the decision (who, why, date, the source kept) and becomes `resolved`. The
+note is `sourced` again and still prints both values, the one kept marked. The note as it was is
+kept next to it as `FL-0040 Durum semolina_superseded.md`. Run `mosaix reconcile` again: nothing
+is written. Change the pack size in a source and run it again: the conflict is open again, with
+the earlier decision quoted.

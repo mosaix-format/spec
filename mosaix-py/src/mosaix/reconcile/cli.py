@@ -22,6 +22,16 @@ def add_parser(sub) -> None:
                     help="also write the full report as JSON (counts, conflicts, decisions, problems)")
     rc.add_argument("--json", action="store_true", help="print the report as JSON instead of the summary")
 
+    rs = sub.add_parser("resolve", help="Record a person's decision on a value the sources disagree on")
+    rs.add_argument("vault", type=Path)
+    rs.add_argument("note", help="the note: its title, file name, path in the vault or id")
+    rs.add_argument("--attribute", required=True, help="the attribute decided, as written in values_by_source")
+    rs.add_argument("--keep", required=True, metavar="SOURCE", help="the source whose value holds")
+    rs.add_argument("--by", required=True, metavar="WHO", help="who decided")
+    rs.add_argument("--why", required=True, help="the reason, in a sentence")
+    rs.add_argument("--date", default=None, metavar="YYYY-MM-DD", help="the date of the decision (default: today)")
+    rs.add_argument("--json", action="store_true", help="print the result as JSON")
+
 
 def write_json(path: Path, data) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -56,6 +66,26 @@ def _apply(args: argparse.Namespace, p, plan_seconds: float) -> int:
             print(f"  E {e}")
         print(f"report: {args.report or args.out / '.mosaix' / 'reconcile-report.json'}")
     return 0 if chk.get("conformant", True) else 1
+
+
+def run_resolve(args: argparse.Namespace) -> int:
+    from ..safe_io import ConflictError
+    from .decide import ResolveError, resolve
+    try:
+        r = resolve(args.vault, args.note, args.attribute, args.keep, args.by, args.why, today=args.date)
+    except (ResolveError, ConflictError, ValueError, OSError) as exc:
+        print(f"mosaix resolve: {exc}", file=sys.stderr)
+        return 2
+    if args.json:
+        print(json.dumps(r, ensure_ascii=False, indent=2))
+        return 0
+    print(f"{r['note']}: {r['attribute']} = {r['value']} ({r['kept']} kept; "
+          + "; ".join(f"{s} {v}" for s, v in r["not_kept"].items()) + " not kept)")
+    print(f"  decided {r['date']} by {r['by']}: {r['why']}")
+    print(f"  ledger: {r['ledger']}, entry \"{r['entry']}\"")
+    print(f"  the note as it was: {r['previous_version']}")
+    print(f"  the note is now {r['status']}" + (f"; still open: {', '.join(r['still_open'])}" if r["still_open"] else ""))
+    return 0
 
 
 def run(args: argparse.Namespace) -> int:

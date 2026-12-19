@@ -94,7 +94,7 @@ def test_a_rerun_writes_nothing_and_keeps_ids_and_dates(src, tmp_path):
     before = _snapshot(vault)
     rep = _run(src, vault, "2027-01-15")
     assert rep["notes"]["files_written"] == 0 and rep["notes"]["unchanged"] == 12
-    assert rep["notes"]["ledger"] == {"opened": 0, "kept": 6, "closed": 0, "decided": 0}
+    assert rep["notes"]["ledger"] == {"opened": 0, "kept": 6, "closed": 0, "decided": 0, "reopened": 0}
     assert _snapshot(vault) == before
 
 
@@ -105,7 +105,7 @@ def test_a_changed_source_updates_one_note_and_closes_its_ledger_entry(src, tmp_
     _edit(src / "purchasing-export.csv", "fl0031,Rye flour,10,1.35,5,yes", "fl0031,Rye flour,10,1.20,5,yes")
     rep = _run(src, vault, "2027-01-15")
     assert rep["notes"]["updated"] == 1 and rep["notes"]["unchanged"] == 11
-    assert rep["notes"]["ledger"] == {"opened": 0, "kept": 5, "closed": 1, "decided": 0}
+    assert rep["notes"]["ledger"] == {"opened": 0, "kept": 5, "closed": 1, "decided": 0, "reopened": 0}
     after = _snapshot(vault)
     changed = sorted(k for k in after if after[k] != before.get(k))
     assert changed == ["_meta/Open questions.md", "notes/product/FL-0031 Rye flour.md", "product records MOC.md"]
@@ -131,7 +131,7 @@ def test_entries_a_person_wrote_and_entries_already_decided_are_left_alone(src, 
     text += "\n## Who signs the new supplier contract?\n\n- Asked by Ada on 2026-12-01.\n- Status: open\n"
     ledger.write_text(text, encoding="utf-8", newline="")
     rep = _run(src, vault, "2027-01-15")
-    assert rep["notes"]["ledger"] == {"opened": 0, "kept": 5, "closed": 0, "decided": 1}
+    assert rep["notes"]["ledger"] == {"opened": 0, "kept": 5, "closed": 0, "decided": 1, "reopened": 0}
     after = ledger.read_text(encoding="utf-8")
     assert "## Who signs the new supplier contract?" in after and "Asked by Ada on 2026-12-01." in after
     assert "- Decided by Ada: the supplier confirmed 2 days.\n- Status: resolved" in after and gid in after
