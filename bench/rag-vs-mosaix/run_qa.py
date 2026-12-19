@@ -37,7 +37,7 @@ def git_state() -> tuple[str, bool]:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--corpus", type=Path, required=True)
-    ap.add_argument("--arm", choices=["rag", "rag-agent", "mosaix", "mosaix-direct", "mosaix-preretrieval",
+    ap.add_argument("--arm", choices=["rag", "rag-agent", "rag-joined", "rag-joined-agent", "mosaix", "mosaix-direct", "mosaix-preretrieval",
                                          "mosaix-pipeline", "files-agent"], required=True)
     ap.add_argument("--driver", choices=["heuristic", "llm"], default="heuristic")
     ap.add_argument("--model", default="")
@@ -47,12 +47,17 @@ def main() -> None:
     ap.add_argument("--price-emb", type=float, default=0.0, help="$ per 1M embedding tokens")
     ap.add_argument("--questions", choices=["direct", "vague", "followup"], default="direct",
                     help="question set: direct (names the item), vague, followup (make_variants.py)")
+    ap.add_argument("--read", choices=["full", "lean"], default="full",
+                    help="what the Mosaix arms read: full (JSON, whole frontmatter) or lean (text, lite read_note, #60)")
     ap.add_argument("--k", type=int, default=8)
     ap.add_argument("--max-turns", type=int, default=8)
     ap.add_argument("--limit", type=int, default=0, help="only the first N questions (smoke test)")
     ap.add_argument("--name", required=True)
     ap.add_argument("--runs-dir", type=Path, default=HERE / "runs")
     ap.add_argument("--dry-run", action="store_true", help="allow uncommitted code; mark the run as a dry run")
+    ap.add_argument("--pilot", action="store_true",
+                    help="a model run that is not counted under the protocol: allowed on uncommitted code, "
+                         "recorded as counted: false (use it instead of --dry-run for paid pilots)")
     ap.add_argument("--i-have-approval", action="store_true")
     a = ap.parse_args()
 
@@ -60,8 +65,8 @@ def main() -> None:
     if run_dir.exists():
         raise SystemExit(f"{run_dir} exists: a run is done once")
     commit, dirty = git_state()
-    if dirty and not a.dry_run:
-        raise SystemExit("benchmark code has uncommitted changes: commit first, or use --dry-run")
+    if dirty and not (a.dry_run or a.pilot):
+        raise SystemExit("benchmark code has uncommitted changes: commit first, or use --dry-run / --pilot")
     paid = a.driver == "llm" or a.embedding != "tfidf"
     if paid and not a.i_have_approval:
         raise SystemExit("this run calls paid APIs: agree the budget first, then pass --i-have-approval")
@@ -73,15 +78,20 @@ def main() -> None:
         qs = qs[:a.limit]
 
     rag = mosaix = client = direct = files = pre = pipe = None
+    join_stats = None
     t0 = time.time()
     import_usage = Usage()
     if a.arm.startswith("rag"):
-        rag = RagIndex(a.corpus, a.embedding)
+        chunks = None
+        if "joined" in a.arm:                       # the control: RAG given the reconciled table
+            from joined import joined_chunks
+            chunks, join_stats = joined_chunks(a.corpus)
+        rag = RagIndex(a.corpus, a.embedding, chunks=chunks)
         import_usage = rag.import_usage
     elif a.arm == "files-agent":
         files = FileTools(a.corpus / "raw")
     else:
-        mosaix = MosaixTools(a.corpus / "vault")
+        mosaix = MosaixTools(a.corpus / "vault", read=a.read)
         if a.arm == "mosaix-direct":
             direct = DirectMosaix(mosaix)
         elif a.arm in ("mosaix-preretrieval", "mosaix-pipeline"):
@@ -97,9 +107,10 @@ def main() -> None:
     manifest = {
         "name": a.name, "arm": a.arm, "driver": a.driver, "model": a.model,
         "reasoning": client.reasoning if client else None, "embedding": a.embedding,
-        "k": a.k, "max_turns": a.max_turns, "prices_per_mtok": {"in": a.price_in, "out": a.price_out,
+        "read": a.read, "k": a.k, "max_turns": a.max_turns, "prices_per_mtok": {"in": a.price_in, "out": a.price_out,
                                                                  "emb": a.price_emb},
-        "commit": commit, "dirty": dirty, "dry_run": a.dry_run,
+        "commit": commit, "dirty": dirty, "dry_run": a.dry_run, "pilot": a.pilot,
+        "counted": not (dirty or a.dry_run or a.pilot), "join": join_stats,
         "corpus_vault_sha256": corpus_manifest["vault_sha256"],
         "corpus_raw_sha256": hashlib.sha256(json.dumps(corpus_manifest["sha256"], sort_keys=True).encode()).hexdigest(),
         "question_set": a.questions,

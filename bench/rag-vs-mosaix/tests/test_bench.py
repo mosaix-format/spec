@@ -48,3 +48,30 @@ def test_splitter_bounds():
     text = "\n\n".join("para %d " % i + "x" * 400 for i in range(20))
     chunks = split_text(text, 1500, 200)
     assert all(len(c) <= 1500 for c in chunks) and len(chunks) >= 5
+
+
+def test_joined_store_puts_both_sources_on_one_item(tmp_path):
+    """The control arm: each ERP item joined with its catalogue row by family and size."""
+    import json
+    from joined import _size_key, joined_chunks
+    assert _size_key("-20 (1 1/4 in, DN 31)") == "-20" and _size_key('5/8"') == _size_key("5/8 in (ID 16 mm)")
+    raw = tmp_path / "raw"
+    (raw / "erp_api" / "family").mkdir(parents=True)
+    (raw / "erp_api" / "item").mkdir(parents=True)
+    (raw / "erp_api" / "family" / "00001.json").write_text(json.dumps(
+        {"kind": "family", "name": "Arvelo 4SH", "fields": {"code": "AV4SH"}}), encoding="utf-8")
+    (raw / "erp_api" / "item" / "00001.json").write_text(json.dumps(
+        {"kind": "item", "name": "AV4SH-20", "ref": "erp-api/item/Q9", "fields": {
+            "code": "Q9", "family": "AV4SH", "size": "-20 (1 1/4 in, DN 31)"},
+         "attributes": {"Weight (kg/m)": "3.78", "Max temperature (°C)": "121"}}), encoding="utf-8")
+    (raw / "catalogue-2022.md").write_text(
+        "# Arvelo 4SH\n\nStandards: EN 856. Temperature range: -40 °C to +121 °C.\n\n"
+        "| Size | Inch | W.P. (bar) | Weight (kg/m) |\n|---|---|---|---|\n| -20 | 1 1/4 | 325 | 4.07 |\n",
+        encoding="utf-8")
+    chunks, stats = joined_chunks(tmp_path)
+    item = next(c for c in chunks if c["id"].startswith("joined/"))
+    assert stats["joined"] == 1
+    assert "Weight (kg/m): ERP API 3.78; catalogue 2022 4.07" in item["text"]
+    assert "Working pressure (bar): catalogue 2022 325" in item["text"]
+    assert "Max temperature (°C): ERP API 121; catalogue 2022 121" in item["text"]
+    assert any(c["source"] == "catalogue 2022" for c in chunks)

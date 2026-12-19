@@ -9,13 +9,16 @@ elsewhere. The protocol and the rules are in [PROTOCOL.md](PROTOCOL.md); the res
 |---|---|---|---|
 | `rag` | chunks of the raw documents, retrieved by embedding similarity | 8 chunks put in the prompt, no tools | 1 |
 | `rag-agent` | the same chunks | one tool, `search_documents`, called as often as it wants | up to 9 |
+| `rag-joined` | the same store, with each ERP item record replaced by one document that joins it to its catalogue row (control) | as `rag` | 1 |
+| `rag-joined-agent` | the joined store | as `rag-agent` | up to 9 |
 | `files-agent` | the raw documents as files, no index | generic tools `list_files`, `grep`, `read_file` | up to 9 |
 | `mosaix` | the Mosaix vault | the MCP server's read tools `search`, `query`, `read_note`, `neighbours` | up to 9 |
 | `mosaix-direct` | the Mosaix vault | the notes whose titles appear in the question, read in code | 1 |
 | `mosaix-preretrieval` | the Mosaix vault | the 5 notes most similar to the question, put in the prompt before the first call; the read tools of `mosaix` as a fallback | 1 to 9 |
 | `mosaix-pipeline` | the Mosaix vault | a query agent writes the search, the code reads the notes found, an answer agent answers from them | 2 |
 
-The two RAG arms and `files-agent` read only what the two sources give (`raw/`). The four Mosaix
+The RAG arms and `files-agent` read only what the two sources give (`raw/`); the joined arms read
+them after a join done in code (`joined.py`), with no input from the vault. The four Mosaix
 arms read only the vault (`vault/`), which the Mosaix import built from the same two sources.
 No arm sees the gold set.
 
@@ -100,6 +103,24 @@ The same store as `rag`, but the model drives the retrieval.
 - The model writes its own queries and can call the tool as often as it wants, within the 8
   turns. Each call embeds the query (paid like the RAG import, and counted in the arm's cost)
   and returns the top-k chunks rendered as in `rag`.
+
+## `rag-joined`, `rag-joined-agent`: RAG given the reconciled table (control)
+
+The Mosaix arms read a vault where each item's ERP record is already matched to its catalogue
+row; the RAG arms leave that match to the model. A gap between them mixes the format with the
+reconciliation. The joined arms remove the second. Before indexing, `joined.py` joins every ERP
+item record to the catalogue row of its family (the ERP family code, through the ERP family
+record's name, to the catalogue section of that name) and its size (`-20`, or `5/8` for `5/8 in`
+and `5/8"`), maps the catalogue columns to the ERP attribute names and adds the family's
+temperature range. It writes one plain-text document per item: name, ERP code, family, size, the
+two sources, then one line per attribute with each source's value
+(`Weight (kg/m): ERP API 3.78; catalogue 2022 4.07`). No status, no flag, no Mosaix field. The
+other ERP records and the catalogue chunks stay in the store. Chunking, embeddings, prompt, `k`
+and tools are those of `rag` and `rag-agent`; the tool description says the store holds the
+joined records. The join runs on the raw sources only; on the synthetic corpus it joins 542 of 735
+items (183 belong to families the catalogue does not print, 10 to sizes it does not print) and
+its documents hold every value of the gold set (2,782 of 2,782). The join counts as this arm's
+import: free here (code), and its embedding is the arm's import cost.
 
 ## `files-agent`: an agent on the raw files
 
