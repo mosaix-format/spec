@@ -117,6 +117,8 @@ def main() -> None:
 
     from .reconcile import cli as reconcile_cli
     reconcile_cli.add_parser(sub)
+    from . import extract_tables
+    extract_tables.add_parser(sub)
 
     mc = sub.add_parser("mcp", help="Start the reference MCP server on stdio (read-only unless --writable)")
     mc.add_argument("vault", nargs="?", default=None,
@@ -136,6 +138,8 @@ def main() -> None:
         sys.exit(_questions(args))
     if args.command == "reconcile":
         sys.exit(reconcile_cli.run(args))
+    if args.command == "extract-tables":
+        sys.exit(extract_tables.run(args))
     if args.command == "diff-source":
         sys.exit(reconcile_cli.run_diff(args))
     if args.command == "resolve":

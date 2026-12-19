@@ -29,6 +29,7 @@ class MdTable:
     index: int = 0                     # position among the document's tables, from 0
     line: int = 0                      # line of its header row, from 1
     section: str = ""                  # the text under the same heading (for `section_values`)
+    row_line: int = 0                  # line of its first data row, from 1
 
 
 def _cells(line: str) -> list[str]:
@@ -73,10 +74,12 @@ def markdown_tables(text: str) -> list[MdTable]:
             while j < len(lines) and lines[j].strip().startswith("|"):
                 rows.append(_cells(lines[j]))
                 j += 1
+            first = i + 3
             if not any(head) and rows:
-                head, rows = rows[0], rows[1:]
+                head, rows, first = rows[0], rows[1:], i + 4
             out.append(MdTable(header=head, rows=rows, heading=path[-1][1] if path else "",
-                               headings=[t for _, t in path], index=len(out), line=i + 1))
+                               headings=[t for _, t in path], index=len(out), line=i + 1,
+                               row_line=first))
             out[-1]._start = starts[-1][0] if starts else 0          # type: ignore[attr-defined]
             i = j
         else:
