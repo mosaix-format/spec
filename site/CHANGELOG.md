@@ -1,6 +1,6 @@
 # Changelog — Mosaix Format
 
-## Unreleased
+## mosaix-format 2.1.4 — 2026-12-19 (tooling, benchmarks and docs, no format change)
 
 - **Benchmark: the reconciled store given to RAG, on Ministral 8B** (benchmark only, no format change): `bench/rag-vs-mosaix/RESULTS.md` gets the counted runs of 2026-12-19. Setup: `ministral-8b-2512`, the synthetic corpus, three question sets of 100, one run per cell. Results:
   - On direct and vague questions, plain RAG over the joined table (`rag-joined`) and over `mosaix export --chunks` of a vault built by `mosaix reconcile` (`rag-vault`) surface 98–100% of the contradictions. That is as much as the Mosaix arms: the result comes from the reconciliation, not from the store format.
