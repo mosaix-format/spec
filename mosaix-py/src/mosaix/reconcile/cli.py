@@ -22,6 +22,17 @@ def add_parser(sub) -> None:
                     help="also write the full report as JSON (counts, conflicts, decisions, problems)")
     rc.add_argument("--json", action="store_true", help="print the report as JSON instead of the summary")
 
+    ds = sub.add_parser("diff-source", help="What changed in the sources since the vault was written")
+    ds.add_argument("mapping", type=Path, help="the mapping file the vault was written with")
+    ds.add_argument("--vault", type=Path, required=True)
+    ds.add_argument("--base", type=Path, default=None,
+                    help="folder the source paths are relative to (default: the mapping file's folder)")
+    ds.add_argument("--apply", action="store_true",
+                    help="write the changes; a note whose values changed is first kept as a superseded version")
+    ds.add_argument("--date", default=None, metavar="YYYY-MM-DD")
+    ds.add_argument("--report", type=Path, default=None, metavar="FILE", help="also write the report as JSON")
+    ds.add_argument("--json", action="store_true", help="print the report as JSON instead of the summary")
+
     rs = sub.add_parser("resolve", help="Record a person's decision on a value the sources disagree on")
     rs.add_argument("vault", type=Path)
     rs.add_argument("note", help="the note: its title, file name, path in the vault or id")
@@ -66,6 +77,22 @@ def _apply(args: argparse.Namespace, p, plan_seconds: float) -> int:
             print(f"  E {e}")
         print(f"report: {args.report or args.out / '.mosaix' / 'reconcile-report.json'}")
     return 0 if chk.get("conformant", True) else 1
+
+
+def run_diff(args: argparse.Namespace) -> int:
+    from . import MappingError, load_mapping, plan
+    from ..safe_io import ConflictError
+    from .diff import apply_diff, diff, summary
+    try:
+        p = plan(load_mapping(args.mapping, base=args.base))
+        report = apply_diff(p, args.vault, today=args.date) if args.apply else diff(p, args.vault, today=args.date)[0]
+    except (MappingError, ConflictError, OSError, ValueError) as exc:
+        print(f"mosaix diff-source: {exc}", file=sys.stderr)
+        return 2
+    if args.report:
+        write_json(args.report, report)
+    print(json.dumps(report, ensure_ascii=False, indent=2) if args.json else summary(report))
+    return 1 if report.get("checker", {}).get("conformant") is False else 0
 
 
 def run_resolve(args: argparse.Namespace) -> int:

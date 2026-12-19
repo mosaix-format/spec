@@ -80,3 +80,14 @@ note is `sourced` again and still prints both values, the one kept marked. The n
 kept next to it as `FL-0040 Durum semolina_superseded.md`. Run `mosaix reconcile` again: nothing
 is written. Change the pack size in a source and run it again: the conflict is open again, with
 the earlier decision quoted.
+
+## When a source changes
+
+```bash
+mosaix diff-source reconcile.json --vault vault            # what changed, nothing written
+mosaix diff-source reconcile.json --vault vault --apply    # write it, keeping each changed note as it was
+```
+
+The diff names each change: a new conflict, a conflict the sources no longer have, a decision a
+source now contradicts, a new record, a record that is gone. A note whose record is gone is kept
+and entered in the ledger.

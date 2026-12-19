@@ -303,6 +303,7 @@ _PROBLEM_TITLES = {
     "ambiguous": "Ambiguous join", "orphan_row": "Row matching no record", "duplicate_id": "Duplicate id",
     "missing_key": "Row without its key", "missing_column": "Missing column",
     "swapped_columns": "Columns that look exchanged", "name_taken": "File name already used",
+    "record_gone": "Record no longer in the source",
 }
 
 
@@ -449,6 +450,29 @@ def find_ledger(root: Path) -> str:
     return LEDGER_REL
 
 
+def _gone(plan: Plan, root: Path) -> list[Problem]:
+    """Notes written from the primary source whose record is no longer in it. They are kept."""
+    e, primary = plan.mapping.entity, plan.mapping.primary.name
+    folder = root / e.folder
+    if not folder.is_dir():
+        return []
+    mine = {record_rel(plan, r) for r in plan.records}
+    out = []
+    for p in sorted(folder.glob("*.md")):
+        rel = p.relative_to(root).as_posix()
+        if rel in mine or re.search(r"_superseded(_\d+)?$", p.stem):
+            continue
+        fm = _fm_of(_read(p) or "")
+        srcs = fm.get("sources")
+        if str(fm.get("type")) != e.type or str(fm.get("status")) == "superseded" \
+                or not isinstance(srcs, list) or primary not in [str(s) for s in srcs]:
+            continue
+        out.append(Problem("record_gone", primary, key=p.stem, records=[p.stem],
+                           detail=f"{rel} was written from {primary}, and no record there has its id now: "
+                                  f"the note is kept, not deleted"))
+    return out
+
+
 def render(plan: Plan, vault: Path | str, today: str | None = None) -> tuple[dict[str, str], dict]:
     """The files a run would write (path → text) and the counts, without writing anything."""
     root = Path(vault)
@@ -485,6 +509,7 @@ def render(plan: Plan, vault: Path | str, today: str | None = None) -> tuple[dic
             files[rel] = record_note(plan, rec, today)
             counts["updated"] += 1
     plan.problems.extend(taken)
+    plan.problems.extend(_gone(plan, root))
 
     def keep_date(rel: str, make) -> None:
         old = _read(root / rel)

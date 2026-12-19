@@ -11,6 +11,7 @@ nothing is matched by similarity: a join the key does not decide is reported, ne
 The rules come from the owner's slim-synth reconciliation; see `plan.py`.
 """
 from .decide import Decision, ResolveError, read_decisions, resolve
+from .diff import apply_diff, diff
 from .write import apply, render
 from .mapping import Entity, Mapping, MappingError, Source, load_mapping, parse_mapping
 from .plan import Group, Plan, Problem, Record, Row, normalise, plan, read_source
