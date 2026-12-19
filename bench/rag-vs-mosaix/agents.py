@@ -54,6 +54,12 @@ RAG_TOOL = {
 }
 
 
+RAG_JOINED_TOOL = {**RAG_TOOL, "description":
+    "Semantic search over the document collection: for each item, its ERP API record joined with its row "
+    "of the 2022 catalogue (each value with its source), the other ERP API records and the 2022 catalogue. "
+    "Returns the k most similar chunks with their id and source."}
+
+
 def render_chunks(chunks: list[dict]) -> str:
     return "\n\n".join(f"[{c['id']}] (source: {c['source']})\n{c['text']}" for c in chunks)
 
@@ -76,15 +82,23 @@ def parse_answer(text: str) -> dict:
 
 # ---------------------------------------------------------------------------------------------
 class MosaixTools:
-    def __init__(self, vault: Path, writable: bool = False):
+    def __init__(self, vault: Path, writable: bool = False, read: str = "full"):
+        """`read`: full (JSON, whole frontmatter: the server's defaults) or lean (#60: search and
+        query answer in text, read_note in its lite view, unless the call names format or view)."""
         from mosaix_mcp import server
         self.server = server
         self.state = server._ServerState(vault, writable=writable)
         self.tools = [t for t in server.TOOLS if t["name"] in MOSAIX_TOOLS]
+        self.read = read
 
     def call(self, name: str, args: dict) -> str:
         if name not in MOSAIX_TOOLS:
             return f"ERROR: unknown tool {name}"
+        if self.read == "lean":
+            if name in ("search", "query"):
+                args = {"format": "text", **args}
+            elif name == "read_note":
+                args = {"view": "lite", **args}
         try:
             res = self.server._call_tool(name, args, self.state)
             return res["content"][0]["text"]
@@ -324,12 +338,14 @@ def answer(arm: str, driver: str, q: dict, *, rag=None, mosaix: MosaixTools | No
     question = q["question"]
     hist = q.get("history") or []
     if driver == "llm":
-        if arm == "rag":
+        if arm in ("rag", "rag-joined"):
             chunks, u0 = rag.search(question, k)
             text, usage, trace = run_llm_agent(client, question, [], None, 1, render_chunks(chunks), hist)
             usage.add(u0)
             trace = [{"tool": "retrieve", "ids": [c["id"] for c in chunks]}]
-        elif arm == "rag-agent":
+        elif arm in ("rag-agent", "rag-joined-agent"):
+            tool = RAG_JOINED_TOOL if arm == "rag-joined-agent" else RAG_TOOL
+
             def call(name, args):
                 if name != "search_documents":
                     return f"ERROR: unknown tool {name}"
@@ -337,7 +353,7 @@ def answer(arm: str, driver: str, q: dict, *, rag=None, mosaix: MosaixTools | No
                 extra.add(u)
                 return render_chunks(res)
             extra = Usage()
-            text, usage, trace = run_llm_agent(client, question, [RAG_TOOL], call, max_turns, None, hist)
+            text, usage, trace = run_llm_agent(client, question, [tool], call, max_turns, None, hist)
             usage.add(extra)
         elif arm == "mosaix":
             text, usage, trace = run_llm_agent(client, question, mosaix.tools, mosaix.call, max_turns, None, hist)
@@ -381,9 +397,9 @@ def answer(arm: str, driver: str, q: dict, *, rag=None, mosaix: MosaixTools | No
         usage.add(u)
         return {"id": q["id"], "arm": arm, "driver": driver, "context": context, "usage": usage.as_dict(),
                 "trace": trace}
-    if arm in ("rag", "rag-agent"):
+    if arm in ("rag", "rag-agent", "rag-joined", "rag-joined-agent"):
         chunks, u = rag.search(question, k)
-        if arm == "rag-agent":
+        if arm in ("rag-agent", "rag-joined-agent"):
             # what a careful agent does: search the item name, read its ERP record, then search
             # the related family (the catalogue prints families and sizes, not item names)
             queries = [q["sku"]]
@@ -406,8 +422,8 @@ def answer(arm: str, driver: str, q: dict, *, rag=None, mosaix: MosaixTools | No
         res = mosaix.call("search", {"query": q["sku"]})
         context = res
         trace = [{"tool": "search", "args": {"query": q["sku"]}, "chars": len(res)}]
-        try:
-            hits = json.loads(res)
+        try:                                        # the hit list, whatever the model was shown
+            hits = json.loads(mosaix.call("search", {"query": q["sku"], "format": "json"}))
         except json.JSONDecodeError:
             hits = []
         hit = next((h for h in hits if str(h.get("title", "")).lower() == q["sku"].lower()), None)

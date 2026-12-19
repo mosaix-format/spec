@@ -118,6 +118,14 @@ SCHEMA_RULES_LEAN = SCHEMA_RULES_TEXT.replace(
     "One search per item")
 assert SCHEMA_RULES_LEAN != SCHEMA_RULES_TEXT
 
+# --where-hint (2026-12-19): a local 9B model with the lean rules wrote no --where and searched a
+# family code as text for filter turns, which prints 5 notes; the hint says which command a
+# condition over many items needs. Mosaix's own query, so only the schema exports get it.
+WHERE_HINT = (
+    "A turn about every item that meets a condition (a family, a size, a value above or below a\n"
+    "limit) is one --where search: --query prints 5 notes at most and misses the rest.\n"
+    "One search per item")
+
 
 def user_text(q: dict, ctx: str) -> str:
     hist = "".join(f"{m['role']}: {m['content']}\n" for m in q.get("history") or [])
@@ -136,6 +144,8 @@ def export(a) -> None:
         raise SystemExit("--access schema is for the Mosaix vaults")
     if a.meta_note and a.access != "schema":
         raise SystemExit("--meta-note is for --access schema")
+    if a.where_hint and a.access != "schema":
+        raise SystemExit("--where-hint is for --access schema")
     if a.access == "schema" and not a.self_search:
         raise SystemExit("--access schema needs --self-search")
     vr = VaultReader(a.vaults / a.vault, a.corpus, a.vault, "fields" if a.access == "schema" else a.access,
@@ -157,6 +167,8 @@ def export(a) -> None:
                 from mosaix.read import meta_text
                 note = meta_text(vr.reader.v)
             rules = {"json": SCHEMA_RULES, "lean": SCHEMA_RULES_LEAN}.get(a.render, SCHEMA_RULES_TEXT)
+            if a.where_hint:
+                rules = rules.replace("One search per item", WHERE_HINT, 1)
             head += "\n" + rules.format(script=HERE / "vault_search.py", cell=out.resolve(),
                                                family=family, meta=note.strip()) + "\n"
         else:
@@ -192,7 +204,8 @@ def export(a) -> None:
             "questions_sha256": hashlib.sha256(raw).hexdigest(),
             "vault_sha256": vman["vaults"][a.vault]["sha256"],
             "corpus_vault_sha256": json.loads((a.corpus / "corpus.json").read_text(encoding="utf-8"))["vault_sha256"],
-            "limit": a.limit, "self_search": a.self_search, "render": a.render, "tasks": tasks,
+            "limit": a.limit, "self_search": a.self_search, "render": a.render,
+            "where_hint": a.where_hint, "tasks": tasks,
             "meta_note": ({"file": str(a.meta_note), "sha256": hashlib.sha256(a.meta_note.read_bytes()).hexdigest()}
                           if a.meta_note else None),
             "vaults": str(a.vaults.resolve()), "corpus": str(a.corpus.resolve())}
@@ -301,6 +314,8 @@ def main() -> None:
     e.add_argument("--batch", type=int, default=25)
     e.add_argument("--limit", type=int, default=0, help="the first N questions or chains")
     e.add_argument("--out", type=Path, required=True)
+    e.add_argument("--where-hint", action="store_true",
+                   help="schema exports: tell the model a condition over many items is one --where search")
     e.add_argument("--render", choices=["lines", "table", "json", "lean"], default="lines",
                    help="how Mosaix records reach the model: text lines or a table, or JSON (exports before "
                         "2026-12-15); lean: the library's text for models (mosaix.read, 2026-12-18)")
