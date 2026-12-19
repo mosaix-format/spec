@@ -102,7 +102,7 @@
 <div class="wrap">
 <nav class="top">
   <a class="brand" href="index.html" aria-label="Mosaix home"><svg viewBox="0 0 100 100" aria-hidden="true"><g fill="currentColor"><polygon transform="translate(31 31) rotate(41)" points="-15,-13 13,-15 15,13 -13,15"/><polygon transform="translate(69 30) rotate(47)" points="-12,-13 13,-12 12,13 -13,12"/><polygon transform="translate(30 69) rotate(44)" points="-13,-12 12,-13 13,12 -12,13"/></g><polygon transform="translate(70 70) rotate(49)" points="-14,-14 14,-13 13,14 -14,13" fill="none" stroke="currentColor" stroke-width="4"/></svg>mosaix</a>
-  <ul><li><a href="index.html">Format</a></li><li><a class="on" href="spec.html">Specification</a></li><li><a href="#checker">Check a vault</a></li><li><a href="https://github.com/mosaix-format/spec">GitHub ↗</a></li></ul>
+  <ul><li><a href="index.html">Format</a></li><li><a class="on" href="spec.html">Specification</a></li><li><a href="#checker">Check a vault</a></li></ul>
   <span class="ver">v2.1 · 2026-12</span>
 </nav>
 
@@ -500,8 +500,8 @@ members_rev: 3f9c1a0b77e2
 
   <h2 id="s11"><span class="no">§11</span>Versioning of this specification</h2>
   <p>Versions follow <code>MAJOR.MINOR.PATCH</code>. A MINOR version may add optional keys, note types or warnings; it never turns a conformant vault into a non-conformant one. A MAJOR version may. Vaults <span class="kw">SHOULD</span> state the version they target in their meta note (<code>mosaix: "2.1"</code>).</p>
-  <div class="note"><b>Added in 2.1.0</b> (<a href="https://github.com/mosaix-format/spec/blob/main/rfcs/0002-queryable-vault.md">RFC 0002</a>): the query model (<a href="#s41">§4.1</a>), <code>criterion.filters</code> as a query, and the note-to-note relation form <code>{target, type}</code>. Nothing that was conformant stops being so.</div>
-  <div class="note"><b>Changed in 2.0.0</b> (<a href="https://github.com/mosaix-format/spec/blob/main/rfcs/0001-mosaix-2.0.md">RFC 0001</a>): <code>id</code> required and unique; <code>question</code>, <code>origin</code> and <code>as_of</code> validated when present; a declared relation vocabulary is closed; <code>dossier.origin</code> renamed <code>dossier.basis</code>. <b>A vault that declares 1.x keeps its 1.x verdict:</b> the checker follows the <code>mosaix:</code> value of the meta note, lists what 2.0 would report, and <code>--target=2.0</code> shows it in full. <code>python mosaix_migrate.py vault --to 2.0</code> does most of the move. Earlier: <code>id</code> (1.1.0); <code>question</code>, <code>origin</code>, <code>as_of</code>, <code>entity_registry</code>, <code>relation_vocabulary</code> (1.2.0); <a href="#s61">dossiers</a> (1.3.0).</div>
+  <div class="note"><b>Added in 2.1.0</b> (RFC 0002): the query model (<a href="#s41">§4.1</a>), <code>criterion.filters</code> as a query, and the note-to-note relation form <code>{target, type}</code>. Nothing that was conformant stops being so.</div>
+  <div class="note"><b>Changed in 2.0.0</b> (RFC 0001): <code>id</code> required and unique; <code>question</code>, <code>origin</code> and <code>as_of</code> validated when present; a declared relation vocabulary is closed; <code>dossier.origin</code> renamed <code>dossier.basis</code>. <b>A vault that declares 1.x keeps its 1.x verdict:</b> the checker follows the <code>mosaix:</code> value of the meta note, lists what 2.0 would report, and <code>--target=2.0</code> shows it in full. <code>python mosaix_migrate.py vault --to 2.0</code> does most of the move. Earlier: <code>id</code> (1.1.0); <code>question</code>, <code>origin</code>, <code>as_of</code>, <code>entity_registry</code>, <code>relation_vocabulary</code> (1.2.0); <a href="#s61">dossiers</a> (1.3.0).</div>
 
   <h2 id="s12"><span class="no">§12</span>Provenance</h2>
   <p>The format was extracted from three vaults in production use (code documentation, industrial market intelligence, education marketing), by measuring which conventions each had invented and keeping the intersection that a machine could rely on. Those vaults used Italian key names; they are kept as default aliases so that they remain conformant unchanged. The two-axis reliability model, the open-questions ledger and the supersede-don't-delete rule come from the practice of working with several sources of different dates. The composed-document type comes from the observation that a vault of good atomic notes is unreadable by the people who need it most.</p>
@@ -892,7 +892,7 @@ https://mosaixformat.org — source: mosaix-format/spec@v2.1.0</pre>
 
 <footer>
   <span class="fb"><svg viewBox="0 0 100 100" aria-hidden="true"><g fill="currentColor"><polygon transform="translate(31 31) rotate(41)" points="-15,-13 13,-15 15,13 -13,15"/><polygon transform="translate(69 30) rotate(47)" points="-12,-13 13,-12 12,13 -13,12"/><polygon transform="translate(30 69) rotate(44)" points="-13,-12 12,-13 13,12 -12,13"/></g><polygon transform="translate(70 70) rotate(49)" points="-14,-14 14,-13 13,14 -14,13" fill="none" stroke="currentColor" stroke-width="4"/></svg>Mosaix Format v2.1 · CC BY-SA 4.0 · © 2026 Andrea Fiorino · mosaixformat.org</span>
-  <span><a href="index.html">Format</a> · <a href="GOVERNANCE.md">Governance</a> · <a href="CHANGELOG.md">Changelog</a> · <a href="LICENSE.md">License</a> · <a href="https://github.com/mosaix-format/spec">GitHub</a></span>
+  <span><a href="index.html">Format</a> · <a href="GOVERNANCE.md">Governance</a> · <a href="CHANGELOG.md">Changelog</a> · <a href="LICENSE.md">License</a></span>
 </footer>
 </div>
 
