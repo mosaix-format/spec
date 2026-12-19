@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Finding the right note in a 3,291-note vault — Mosaix Format</title>
-<meta name="description" content="A retrieval test inside a real Mosaix vault: the right note in the top 3 for 95% of product questions and 62% of overview questions; most of the gain over plain embeddings comes from the vault's links.">
+<meta name="description" content="A retrieval test inside a real Mosaix vault, with the ranker of the product built on it: the right note in the top 3 for 95% of product questions and 62% of overview questions; most of the gain over plain embeddings comes from the vault's links.">
 <link rel="canonical" href="https://mosaixformat.org/retrieval-inside-a-vault.html">
 <link rel="alternate" hreflang="en" href="https://mosaixformat.org/retrieval-inside-a-vault.html">
 <link rel="alternate" hreflang="it" href="https://mosaixformat.org/retrieval-inside-a-vault.it.html">
@@ -108,7 +108,7 @@
     <li><b>bm25</b>: keywords only.</li>
     <li><b>embeddings</b>: similarity between the question and each card, nothing else.</li>
     <li><b>embeddings + structure</b>: plus 0.3 times the best score among the note's neighbours, the notes it links to or that link to it.</li>
-    <li><b>mosaix</b>: the full ranking of the vault MCP server we build on Mosaix: structure, plus a code rule for the 4 questions that contain an article code, and variants listed under their family.</li>
+    <li><b>product ranker</b>: the full ranking of the private vault MCP server we build on Mosaix (not the open reference server, whose search is lexical and was not run here): structure, plus a code rule for the 4 questions that contain an article code, and variants listed under their family.</li>
   </ul>
   <p>No model was called to rank and no re-ranker was used. The numbers were recomputed on 2026-12-10 from the frozen vectors at no cost, and match the reference run of October.</p>
 
@@ -120,7 +120,7 @@
     <span class="k">bm25</span><span class="track" role="img" aria-label="bm25: ≥ 72%"><i class="gr" style="width:72%"></i></span><span class="v">≥ 72%</span>
     <span class="k">embeddings</span><span class="track" role="img" aria-label="embeddings: 85%"><i class="gr" style="width:85%"></i></span><span class="v">85%</span>
     <span class="k">emb. + structure</span><span class="track" role="img" aria-label="emb. + structure: 92%"><i class="gr" style="width:92%"></i></span><span class="v">92%</span>
-    <span class="k hl">mosaix</span><span class="track" role="img" aria-label="mosaix: 95%"><i class="g" style="width:95%"></i></span><span class="v hl">95%</span>
+    <span class="k hl">product ranker</span><span class="track" role="img" aria-label="product ranker: 95%"><i class="g" style="width:95%"></i></span><span class="v hl">95%</span>
     </div>
   </div>
   <div class="fig">
@@ -130,7 +130,7 @@
     <span class="k">bm25</span><span class="track" role="img" aria-label="bm25: ≥ 38%"><i class="gr" style="width:38%"></i></span><span class="v">≥ 38%</span>
     <span class="k">embeddings</span><span class="track" role="img" aria-label="embeddings: 56%"><i class="gr" style="width:56%"></i></span><span class="v">56%</span>
     <span class="k">emb. + structure</span><span class="track" role="img" aria-label="emb. + structure: 62%"><i class="gr" style="width:62%"></i></span><span class="v">62%</span>
-    <span class="k hl">mosaix</span><span class="track" role="img" aria-label="mosaix: 62%"><i class="g" style="width:62%"></i></span><span class="v hl">62%</span>
+    <span class="k hl">product ranker</span><span class="track" role="img" aria-label="product ranker: 62%"><i class="g" style="width:62%"></i></span><span class="v hl">62%</span>
     </div>
   </div>
   <div style="overflow-x:auto">
@@ -139,7 +139,7 @@
     <tr><td>bm25</td><td>≥ 72%</td><td>≥ 38%</td><td>68%</td><td>25%</td></tr>
     <tr><td>embeddings</td><td>85%</td><td>56%</td><td>72%</td><td>50%</td></tr>
     <tr><td>emb. + structure</td><td>92%</td><td>62%</td><td>82%</td><td>62%</td></tr>
-    <tr><td>mosaix</td><td><b>95%</b></td><td><b>62%</b></td><td>82%</td><td>62%</td></tr>
+    <tr><td>product ranker</td><td><b>95%</b></td><td><b>62%</b></td><td>82%</td><td>62%</td></tr>
   </table>
   </div>
   <p>95% Wilson intervals: product 95% [83–99], overview 62% [39–82]. With 40 and 16 questions, one question moves the product figure by 2.5 points and the overview figure by 6.</p>

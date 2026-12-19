@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Trovare la nota giusta in un vault di 3.291 note — Mosaix Format</title>
-<meta name="description" content="Un test di ricerca dentro un vault Mosaix reale: la nota giusta fra le prime 3 per il 95% delle domande di prodotto e il 62% delle panoramiche; quasi tutto il guadagno sugli embedding semplici viene dai legami del vault.">
+<meta name="description" content="Un test di ricerca dentro un vault Mosaix reale, con il ranker del prodotto costruito su Mosaix: la nota giusta fra le prime 3 per il 95% delle domande di prodotto e il 62% delle panoramiche; quasi tutto il guadagno sugli embedding semplici viene dai legami del vault.">
 <link rel="canonical" href="https://mosaixformat.org/retrieval-inside-a-vault.it.html">
 <link rel="alternate" hreflang="en" href="https://mosaixformat.org/retrieval-inside-a-vault.html">
 <link rel="alternate" hreflang="it" href="https://mosaixformat.org/retrieval-inside-a-vault.it.html">
@@ -108,7 +108,7 @@
     <li><b>bm25</b>: solo parole chiave.</li>
     <li><b>embeddings</b>: somiglianza fra la domanda e ogni scheda, nient'altro.</li>
     <li><b>embeddings + struttura</b>: in pi&ugrave; 0,3 volte il miglior punteggio fra i vicini della nota, le note a cui rimanda o che rimandano a lei.</li>
-    <li><b>mosaix</b>: la classifica completa del server MCP che costruiamo su Mosaix: struttura, pi&ugrave; una regola dei codici per le 4 domande che contengono un codice articolo, e le varianti elencate sotto la loro famiglia.</li>
+    <li><b>ranker del prodotto</b>: la classifica completa del server MCP privato che costruiamo su Mosaix (non il server di riferimento aperto, la cui ricerca è lessicale e non è stato provato qui): struttura, pi&ugrave; una regola dei codici per le 4 domande che contengono un codice articolo, e le varianti elencate sotto la loro famiglia.</li>
   </ul>
   <p>Nessun modello chiamato per ordinare, nessun riordino. I numeri sono stati ricalcolati il 2026-12-10 dai vettori congelati, a costo zero, e coincidono con la misura di riferimento di ottobre.</p>
 
@@ -120,7 +120,7 @@
     <span class="k">bm25</span><span class="track" role="img" aria-label="bm25: ≥ 72%"><i class="gr" style="width:72%"></i></span><span class="v">≥ 72%</span>
     <span class="k">embeddings</span><span class="track" role="img" aria-label="embeddings: 85%"><i class="gr" style="width:85%"></i></span><span class="v">85%</span>
     <span class="k">emb. + struttura</span><span class="track" role="img" aria-label="emb. + struttura: 92%"><i class="gr" style="width:92%"></i></span><span class="v">92%</span>
-    <span class="k hl">mosaix</span><span class="track" role="img" aria-label="mosaix: 95%"><i class="g" style="width:95%"></i></span><span class="v hl">95%</span>
+    <span class="k hl">ranker del prodotto</span><span class="track" role="img" aria-label="ranker del prodotto: 95%"><i class="g" style="width:95%"></i></span><span class="v hl">95%</span>
     </div>
   </div>
   <div class="fig">
@@ -130,7 +130,7 @@
     <span class="k">bm25</span><span class="track" role="img" aria-label="bm25: ≥ 38%"><i class="gr" style="width:38%"></i></span><span class="v">≥ 38%</span>
     <span class="k">embeddings</span><span class="track" role="img" aria-label="embeddings: 56%"><i class="gr" style="width:56%"></i></span><span class="v">56%</span>
     <span class="k">emb. + struttura</span><span class="track" role="img" aria-label="emb. + struttura: 62%"><i class="gr" style="width:62%"></i></span><span class="v">62%</span>
-    <span class="k hl">mosaix</span><span class="track" role="img" aria-label="mosaix: 62%"><i class="g" style="width:62%"></i></span><span class="v hl">62%</span>
+    <span class="k hl">ranker del prodotto</span><span class="track" role="img" aria-label="ranker del prodotto: 62%"><i class="g" style="width:62%"></i></span><span class="v hl">62%</span>
     </div>
   </div>
   <div style="overflow-x:auto">
@@ -139,7 +139,7 @@
     <tr><td>bm25</td><td>≥ 72%</td><td>≥ 38%</td><td>68%</td><td>25%</td></tr>
     <tr><td>embeddings</td><td>85%</td><td>56%</td><td>72%</td><td>50%</td></tr>
     <tr><td>emb. + struttura</td><td>92%</td><td>62%</td><td>82%</td><td>62%</td></tr>
-    <tr><td>mosaix</td><td><b>95%</b></td><td><b>62%</b></td><td>82%</td><td>62%</td></tr>
+    <tr><td>ranker del prodotto</td><td><b>95%</b></td><td><b>62%</b></td><td>82%</td><td>62%</td></tr>
   </table>
   </div>
   <p>Intervalli di Wilson al 95%: prodotto 95% [83–99], panoramica 62% [39–82]. Con 40 e 16 domande, una domanda sposta il dato di prodotto di 2,5 punti e quello panoramico di 6.</p>

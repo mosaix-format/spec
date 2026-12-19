@@ -54,7 +54,7 @@ note.
 | `bm25` | keywords only |
 | `embeddings` | cosine of the question with each card, nothing else |
 | `embeddings+structure` | cosine, min–max normalised, plus 0.3 × the best score among the note's neighbours (notes it links to or that link to it in either direction, wikilinks and frontmatter `links`: parent, children, dossier) |
-| `mosaix` | the vault MCP server's ranking as measured: `embeddings+structure`; then, **only if the question contains a code** (letters and digits together, 4 of 56 questions), + 0.15 × min–max BM25; + 2.0 for a note whose title, file name, keyword or entity is that code; + 4.0 for a note whose key is the whole question; then variants (an item whose only reciprocal link of another record type is its family) take their family's place in the list |
+| `mosaix` (shown as `product ranker` in the results) | the private vault MCP server's ranking as measured (not the open `mosaix_mcp`): `embeddings+structure`; then, **only if the question contains a code** (letters and digits together, 4 of 56 questions), + 0.15 × min–max BM25; + 2.0 for a note whose title, file name, keyword or entity is that code; + 4.0 for a note whose key is the whole question; then variants (an item whose only reciprocal link of another record type is its family) take their family's place in the list |
 
 The `mosaix` ranking is the one of the vault MCP server (`note_search.rank`, commit `3bdd5de`
 of 2026-10-03), the product built on Mosaix vaults. It is not part of this repository; the table

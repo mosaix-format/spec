@@ -8,10 +8,11 @@ links? Protocol: [PROTOCOL.md](PROTOCOL.md). Results: [RESULTS.md](RESULTS.md).
 |---|---|---|
 | BM25 alone | ≥ 72% | ≥ 38% |
 | embeddings alone | 85% | 56% |
-| full ranking (embeddings + structure + code rule) | **95%** | **62%** |
+| full ranking of the private product server (embeddings + structure + code rule) | **95%** | **62%** |
 
 One domain, labels graded by an LLM with no second annotator, retrieval inside the vault
-(not a vault against RAG): see the limits in the protocol.
+(not a vault against RAG): see the limits in the protocol. The full ranking is the private product's
+server, not the open reference server of this repository, whose search is lexical and was not run here.
 
 The vault, the labels and the rankings are private (real company data). This folder holds what
 can be published: the protocol, the scripts, the aggregates (`data/results.json`) and the 56
