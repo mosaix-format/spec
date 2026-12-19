@@ -33,6 +33,17 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent.parent))          # repo root: mosaix_mcp
 
 from mosaix_mcp.vault import parse_frontmatter       # noqa: E402
+# the precision rule lives in the library; the benchmark imports it back (same results)
+try:
+    from mosaix.reconcile.values import decimals, differs, num  # noqa: E402,F401
+except ImportError:      # an older mosaix-format is installed and was imported first: read this clone's file
+    import importlib.util
+    _spec = importlib.util.spec_from_file_location(
+        "_mosaix_reconcile_values", HERE.parent.parent / "mosaix-py" / "src" / "mosaix" / "reconcile" / "values.py")
+    _values = importlib.util.module_from_spec(_spec)
+    sys.modules[_spec.name] = _values
+    _spec.loader.exec_module(_values)
+    decimals, differs, num = _values.decimals, _values.differs, _values.num
 
 from anonymize import Anonymizer, TOKEN_RE, leak_report, load_private  # noqa: E402
 
@@ -83,28 +94,6 @@ def code_cells(body: str):
         for h, c in zip(header, cells):
             if CODE_COLUMNS.match(h):
                 yield c
-
-
-def decimals(v: str) -> int:
-    v = str(v).strip()
-    m = re.search(r"[.,](\d+)$", v)
-    return len(m.group(1)) if m else 0
-
-
-def num(v) -> float | None:
-    try:
-        return float(str(v).strip().replace(",", "."))
-    except ValueError:
-        return None
-
-
-def differs(a: str, b: str) -> bool:
-    """Compare at the precision of the less precise value (rule of the reconciliation, 2026-09-30)."""
-    x, y = num(a), num(b)
-    if x is None or y is None:
-        return str(a).strip().lower() != str(b).strip().lower()
-    d = min(decimals(a), decimals(b))
-    return round(x, d) != round(y, d)
 
 
 def strip_links_section(body: str) -> str:

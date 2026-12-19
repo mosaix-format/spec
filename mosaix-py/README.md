@@ -133,6 +133,8 @@ Tools: `read_note`, `search`, `list_notes`, `query`, `triples`, `entities`, `nei
 | `read.py` | What a model is sent: query records as text, leaving out what was not asked (`rows_text`), a note read directly as its body plus status, source and conflicts (`note_text`), the meta note without its bookkeeping (`meta_text`). Queries and extraction stay structured |
 | `cli.py` | `mosaix check`, `query`, `triples`, `entities`, `index`, `sql`, `search`, `export`, `questions` |
 | `export_okf.py` | `mosaix export --okf`: one-way, lossy export as an Open Knowledge Format v0.3 bundle |
+| `reconcile/` | Join tabular sources (CSV, JSON records, Markdown tables) by a mapping file and plan what they agree and disagree on: `load_mapping`, `plan` (pure, writes nothing), the precision rule (`values.differs`), the table readers. A join the key does not decide is reported, never guessed |
+| `query/suggest.py` | What to try when a query or a search finds nothing (`query_hints`, `search_hints`) |
 | `questions.py` | Open questions (ledger entries, `to-confirm` notes), grouped by entity or by sources; output only |
 
 ## License

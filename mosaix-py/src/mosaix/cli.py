@@ -10,6 +10,7 @@
     mosaix search <vault> TEXT [--in QUERY] [--limit N] [--json]
     mosaix export <vault> OUT --okf [--no-superseded]
     mosaix questions <vault> [--group entity|sources] [--all] [--json]
+    mosaix reconcile MAPPING --dry-run [--base DIR] [--report FILE] [--json]
     mosaix mcp [vault] [--writable] [--index] [--allow-sql] [--verbose]
 """
 from __future__ import annotations
@@ -106,6 +107,9 @@ def main() -> None:
     qs.add_argument("--all", action="store_true", help="include closed ledger entries")
     qs.add_argument("--json", action="store_true", help="Output JSON")
 
+    from .reconcile import cli as reconcile_cli
+    reconcile_cli.add_parser(sub)
+
     mc = sub.add_parser("mcp", help="Start the reference MCP server on stdio (read-only unless --writable)")
     mc.add_argument("vault", nargs="?", default=None,
                     help="Vault to load (optional: the switch_vault tool loads one at runtime)")
@@ -122,6 +126,8 @@ def main() -> None:
         sys.exit(_export(args))
     if args.command == "questions":
         sys.exit(_questions(args))
+    if args.command == "reconcile":
+        sys.exit(reconcile_cli.run(args))
     if args.command is None:
         parser.print_help()
         sys.exit(0)

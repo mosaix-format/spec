@@ -1,0 +1,52 @@
+{
+ "entity": {
+  "type": "product",
+  "folder": "notes/product",
+  "id": [
+   "article"
+  ],
+  "title": "{description}",
+  "file": "{article} {description}",
+  "group": "category",
+  "tags": [
+   "product"
+  ]
+ },
+ "sources": [
+  {
+   "name": "supplier price list",
+   "primary": true,
+   "path": "supplier-price-list.csv",
+   "fields": {
+    "article": "Article",
+    "description": "Description",
+    "category": "Category"
+   },
+   "key": [
+    "article"
+   ]
+  },
+  {
+   "name": "purchasing export",
+   "path": "purchasing-export.csv",
+   "fields": {
+    "article": "code"
+   },
+   "key": [
+    "article"
+   ],
+   "columns": {
+    "pack_kg": "Pack size (kg)",
+    "eur_per_kg": "Price (EUR/kg)",
+    "lead_days": "Lead time (days)"
+   }
+  }
+ ],
+ "normalise": {
+  "article": [
+   "upper",
+   "alnum"
+  ]
+ },
+ "precision": "least-precise"
+}
