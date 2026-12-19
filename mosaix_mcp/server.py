@@ -10,7 +10,7 @@ from typing import Any
 from . import surface, textout
 
 PROTOCOL_VERSION = "2024-11-05"
-SERVER_INFO = {"name": "mosaix-mcp", "version": "2.1.3"}
+SERVER_INFO = {"name": "mosaix-mcp", "version": "2.1.4"}
 
 # Instructions sent to the AI on initialize — teaches the Mosaix Format rules
 # so the AI can write conformant notes without reading the spec externally.

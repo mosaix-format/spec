@@ -257,7 +257,7 @@ A minimal MCP server (JSON-RPC 2.0 over stdio, stdlib-only Python). Six core too
 
 ## Status
 
-Specification 2.1.0 (frozen until 2027-06-07) and `mosaix-format` 2.1.3, December 2026: the queryable vault (RFC 0002). 2.0.0 made `id` required and unique (RFC 0001). The format was extracted from three vaults in production use (code documentation, industrial market intelligence, education marketing). See the [changelog](CHANGELOG.md).
+Specification 2.1.0 (frozen until 2027-06-07) and `mosaix-format` 2.1.4, December 2026: the queryable vault (RFC 0002). 2.0.0 made `id` required and unique (RFC 0001). The format was extracted from three vaults in production use (code documentation, industrial market intelligence, education marketing). See the [changelog](CHANGELOG.md).
 
 **Stability:** 2.1 is frozen until 2027-06-07. Until then only 2.1.x patch releases ship (clarifications, errata, conformance cases); no new normative requirement. Tools, tests and docs keep moving. See [`GOVERNANCE.md`](GOVERNANCE.md) §6.
 
