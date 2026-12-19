@@ -458,6 +458,16 @@ def plan(mapping: Mapping) -> Plan:
     return out
 
 
+def _nearer(value: str, other: str, own: str) -> bool:
+    """True when `value` is strictly nearer to `other` than to `own` (numbers by distance, texts
+    by equality)."""
+    v, o, w = number(value), number(other), number(own)
+    if v is None or o is None or w is None:
+        fold = lambda s: str(s).strip().casefold()
+        return fold(value) == fold(other) != fold(own)
+    return abs(v - o) < abs(v - w)
+
+
 def _take_values(out: Plan, src: Source, joined: list[tuple[Record, Row]]) -> None:
     """Put the joined rows' values on their records, under the record's attribute names. Columns
     that look exchanged in one table are reported and left out."""
@@ -488,16 +498,22 @@ def _take_values(out: Plan, src: Source, joined: list[tuple[Record, Row]]) -> No
                 if len(both) < 2:
                     continue
                 diff = lambda x, y: differs(x, y, mapping.precision, mapping.tolerance)
-                if any(diff(vals[a], rec.values[b][primary]) or diff(vals[b], rec.values[a][primary])
-                       for rec, vals in both):
+                # every value must be nearer to the other column's than to its own, in both
+                # directions, and one direction must agree outright on at least half the rows:
+                # a table whose other column was also revised is still recognised
+                if not all(_nearer(vals[a], rec.values[b][primary], rec.values[a][primary]) and
+                           _nearer(vals[b], rec.values[a][primary], rec.values[b][primary])
+                           for rec, vals in both):
                     continue
-                if not any(diff(vals[a], rec.values[a][primary]) for rec, vals in both):
-                    continue                       # the two columns hold the same numbers anyway
+                same_ab = sum(not diff(vals[a], rec.values[b][primary]) for rec, vals in both)
+                same_ba = sum(not diff(vals[b], rec.values[a][primary]) for rec, vals in both)
+                if 2 * max(same_ab, same_ba) < len(both):
+                    continue
                 dropped[table].update((a, b))
                 out.problems.append(Problem(
                     "swapped_columns", src.name, key=table, records=[rec.key_id for rec, _ in both],
                     detail=f"{table}: the values under {a!r} and {b!r} match {primary}'s when "
-                           f"exchanged, on all {len(both)} joined row(s); neither column was compared",
+                           f"exchanged, on the {len(both)} joined row(s); neither column was compared",
                     candidates=[a, b]))
     for rec, row, vals in per:
         for attr, v in vals.items():

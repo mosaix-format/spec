@@ -228,3 +228,29 @@ def test_dry_runs_on_the_variant_sets(small, tmp_path):
     s = lambda n: json.loads((tmp_path / n / "summary.json").read_text(encoding="utf-8"))
     assert s("followup-mosaix-pipeline")["C_both_values_exposed"] == 1.0
     assert s("followup-mosaix-direct")["C_both_values_exposed"] == 0.0     # nothing to link the title to
+
+
+# ── mosaix reconcile measured on the corpus (#40): measure_reconcile.py ─────
+
+def test_reconcile_finds_the_planted_conflicts_from_the_raw_sources(small, tmp_path):
+    from measure_reconcile import measure_clean
+    out, manifest = small
+    c = measure_clean(out, tmp_path / "clean")
+    assert c["conflicts_planted"] == manifest["conflicts"] > 0
+    assert c["recall"] == 1.0 and c["precision"] == 1.0 and c["values_equal_to_gold"] == c["conflicts_planted"]
+    assert c["precision_only_seen"] == manifest["synthetic"]["precision_only"] > 0
+    assert c["precision_only_recorded_as_conflict"] == 0
+    assert c["items_with_the_same_values_by_source"] == c["items_in_generator_vault"] == c["records"]
+    assert c["checker"]["conformant"] and c["checker"]["errors"] == 0
+    assert c["rerun_files_written"] == 0
+
+
+def test_planted_join_errors_are_reported_and_never_joined(small, tmp_path):
+    from measure_reconcile import KINDS, measure_errors
+    out, _ = small
+    e = measure_errors(out, tmp_path / "errors", seed=3, per_kind=2)
+    assert e["planted"] == 8 and e["detected"] == 8 and e["in_ledger"] == 8
+    assert all(e["per_kind"][k] == {"planted": 2, "in_problems": 2, "in_ledger": 2} for k in KINDS)
+    assert e["records_joined_to_a_wrong_row"] == 0
+    assert e["conflicts_recorded_that_clean_sources_do_not_have"] == 0
+    assert e["of_which_on_untouched_records"] == 0 and e["checker"]["conformant"]

@@ -51,6 +51,16 @@ code. The dry-run figures of this corpus are in [PROTOCOL.md](PROTOCOL.md#dry-ru
 Other sizes: `--families`, `--conflict-rows`, `--rerated-pressure`, `--rerated-temp`,
 `--precision-rows`, `--erp-only-share`, `--seed` (`python synthetic_corpus.py -h`).
 
+## Building the vault from the raw sources (free)
+
+`measure_reconcile.py` runs `mosaix reconcile` on the synthetic corpus's raw sources and compares
+the result with the planted gold, then plants join errors and counts what is reported and what is
+joined wrong. No model. Results and limits: [RECONCILE.md](RECONCILE.md).
+
+```bash
+python measure_reconcile.py --corpus corpus-synth --seeds 5 --out runs/reconcile-measure
+```
+
 ## The private corpus (owner only)
 
 ```bash
