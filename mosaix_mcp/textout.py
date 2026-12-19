@@ -37,6 +37,8 @@ def query_rows(read, result: dict) -> str:
     """query: the rows as lines, and how many matched when the limit cut them."""
     rows = result.get("rows") or []
     text = read.rows_text(rows) if rows else "no notes match"
+    for hint in result.get("suggestions") or []:
+        text += f"\ntry: {hint}"
     if result.get("total", 0) > result.get("returned", 0):
         text += f"\n{result['returned']} of {result['total']} shown; raise limit for more"
     return text

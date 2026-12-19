@@ -37,7 +37,7 @@ def test_query_text_says_when_the_limit_cut_rows():
 
 
 def test_query_text_with_no_rows():
-    assert _text("query", {"q": "type:nothing", "format": "text"}) == "no notes match"
+    assert _text("query", {"q": "type:nothing", "format": "text"}).splitlines()[0] == "no notes match"
 
 
 def test_search_text_drops_score_and_collapses_others_on_an_exact_name():
@@ -58,7 +58,29 @@ def test_read_note_lite_is_body_and_source_without_frontmatter():
     full = json.loads(_text("read_note", {"path": "Prezzo valvola 2026"}))
     lite = _text("read_note", {"path": "Prezzo valvola 2026", "view": "lite"})
     assert lite.startswith(full["body"].strip()[:40])
-    assert "version" not in lite and "---" not in lite and len(lite) < len(json.dumps(full))
+    assert "---" not in lite and len(lite) < len(json.dumps(full))
+
+
+def test_read_note_lite_ends_with_the_version_a_write_takes(tmp_path):
+    """A model can write after a lite read: the last line is the version `if_version` takes."""
+    import shutil
+    vault = tmp_path / "vault"
+    shutil.copytree(VAULT, vault)
+    state = server._ServerState(vault, writable=True)
+    call = lambda name, args: server._call_tool(name, args, state)["content"][0]["text"]
+    full = json.loads(call("read_note", {"path": "Prezzo valvola 2026"}))
+    lite = call("read_note", {"path": "Prezzo valvola 2026", "view": "lite"})
+    assert lite.splitlines()[-1] == f"version {full['version']}"
+    cut = call("read_note", {"path": "Prezzo valvola 2026", "view": "lite", "max_chars": 10})
+    assert cut.splitlines()[-1] == f"version {full['version']}"   # never lost to the cap
+    version = lite.splitlines()[-1].split(" ", 1)[1]
+    fm = dict(full["frontmatter"])
+    out = json.loads(call("write_note", {"path": full["path"], "frontmatter": fm, "body": full["body"] + "\nOne more line.\n",
+                                         "supersede": False, "if_version": version}))
+    assert out.get("version") and out["version"] != version
+    with pytest.raises(server._ToolError, match="CONFLICT"):
+        call("write_note", {"path": full["path"], "frontmatter": fm, "body": full["body"],
+                            "supersede": False, "if_version": version})
 
 
 def test_read_note_lite_is_capped():
@@ -78,3 +100,33 @@ def test_lite_profile_tools_offer_format_and_view():
     assert tools["search"]["inputSchema"]["properties"]["format"]["default"] == "json"
     assert tools["query"]["inputSchema"]["properties"]["format"]["default"] == "json"
     assert tools["read_note"]["inputSchema"]["properties"]["view"]["default"] == "full"
+
+
+# ── zero-hit suggestions (additive) ─────────────────────────────────────────
+
+def _content(name, args):
+    state = server._ServerState(VAULT, writable=False)
+    return server._call_tool(name, args, state)["content"]
+
+
+def test_query_with_no_rows_says_what_to_try():
+    out = json.loads(_text("query", {"q": "status:sourcd"}))
+    assert out["total"] == 0 and out["rows"] == []
+    assert "closest: sourced" in out["suggestions"][0]
+    text = _text("query", {"q": "status:sourcd", "format": "text"})
+    assert text.splitlines()[0] == "no notes match" and text.splitlines()[1].startswith("try: no note has status")
+
+
+def test_query_with_rows_has_no_suggestions_key():
+    assert "suggestions" not in json.loads(_text("query", {"q": "type:decision"}))
+
+
+def test_search_with_no_hits_keeps_the_empty_list_and_adds_a_text_block():
+    content = _content("search", {"query": "zzzqqxx valvolaa"})
+    assert json.loads(content[0]["text"]) == []          # what a client parses is unchanged
+    assert len(content) == 2 and content[1]["text"].startswith("No notes found. Try: ")
+    assert len(_content("search", {"query": "valvola"})) == 1
+    paged = json.loads(_content("search", {"query": "zzzqqxx valvolaa", "limit": 5})[0]["text"])
+    assert paged["items"] == [] and paged["suggestions"]
+    text = _text("search", {"query": "zzzqqxx valvolaa", "format": "text"})
+    assert text.splitlines()[0] == "no notes found" and text.splitlines()[1].startswith("try: ")

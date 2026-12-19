@@ -75,7 +75,7 @@ TOOLS = [
         "name": "read_note",
         "description": (
             "Read a Mosaix note: frontmatter, body, path, version. view lite: body, source and "
-            "disagreeing values as text, no version: use full before write_note."
+            "disagreeing values as text, then a last line `version <hash>` for if_version."
         ),
         "inputSchema": {
             "type": "object",
@@ -545,6 +545,20 @@ def _read_lib():
     return read
 
 
+def _suggest():
+    """`mosaix.query.suggest`: what to try when nothing is found."""
+    _query_engine()
+    from mosaix.query import suggest
+    return suggest
+
+
+def _search_hints(state: _ServerState, text: str) -> list[str]:
+    try:
+        return _suggest().search_hints(_qvault(state, _query_engine()), text)
+    except Exception:   # a hint never fails a search
+        return []
+
+
 def _query_tool(name: str, args: dict, state: _ServerState) -> Any:
     engine = _query_engine()
     try:
@@ -571,7 +585,12 @@ def _query_tool(name: str, args: dict, state: _ServerState) -> Any:
         total = vault.count(query or {})
         fields = [f for f in (args.get("fields") or []) if f != "body"]   # rows, never bodies
         rows = vault.query(query or {}, fields=fields, order_by=args.get("order_by"), limit=limit)
-        return {"total": total, "returned": len(rows), "rows": rows}
+        out = {"total": total, "returned": len(rows), "rows": rows}
+        if total == 0:
+            hints = _suggest().query_hints(vault, query or {})
+            if hints:
+                out["suggestions"] = hints   # additive: what to try when nothing matches
+        return out
     except engine.QueryError as exc:
         raise _ToolError(f"VALIDATION_ERROR: {exc}") from exc
     except __import__("sqlite3").Error as exc:
@@ -600,6 +619,7 @@ def _call_tool(name: str, args: dict, state: _ServerState) -> dict:
         raise _ToolError(f"PERMISSION_DENIED: {name} is not in the lite profile "
                          f"({', '.join(surface.LITE_TOOLS)}). Restart without --profile lite.")
     text = None   # format: text / view: lite answer as plain text (#60)
+    extra = None  # a second text block after an empty JSON list: what to try
     try:
         if name in ("search", "query", "list_notes"):
             as_text = textout.check(args, "format", textout.FORMATS) == "text"
@@ -628,6 +648,7 @@ def _call_tool(name: str, args: dict, state: _ServerState) -> dict:
                 text = capped["body"]
                 if capped.get("truncated"):
                     text += f"\n[{capped['total_chars']} characters; more with offset {capped['next_offset']}]"
+                text += f"\nversion {note['version']}"   # what write_note takes as if_version
             else:
                 result = surface.cap_text(name, index.read_note(args["path"]), "body", args)
         elif name == "write_note":
@@ -656,8 +677,17 @@ def _call_tool(name: str, args: dict, state: _ServerState) -> dict:
             result = surface.paginate(name, index.search(
                 args["query"], field=args.get("field"),
                 include_superseded=bool(args.get("include_superseded", False))), args)
+            hints = []
+            if not (result["items"] if isinstance(result, dict) else result) and not args.get("cursor"):
+                hints = _search_hints(state, args["query"])
+                if hints and isinstance(result, dict):
+                    result["suggestions"] = hints
             if as_text:
                 text = textout.listing(_read_lib(), result, exact=args["query"])
+                text = "\n".join([text] + [f"try: {h}" for h in hints])
+            elif hints and not isinstance(result, dict):
+                # a bare list stays a bare list for clients that parse it: the hints follow as text
+                extra = "No notes found. " + " ".join(f"Try: {h}." for h in hints)
         elif name == "compose":
             index = state.require_index()
             mode = args.get("mode", "text")
@@ -705,4 +735,7 @@ def _call_tool(name: str, args: dict, state: _ServerState) -> dict:
 
     if text is not None:
         return {"content": [{"type": "text", "text": text}]}
-    return {"content": [{"type": "text", "text": json.dumps(result, ensure_ascii=False, default=str)}]}
+    content = [{"type": "text", "text": json.dumps(result, ensure_ascii=False, default=str)}]
+    if extra:
+        content.append({"type": "text", "text": extra})
+    return {"content": content}

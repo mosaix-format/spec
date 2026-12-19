@@ -195,3 +195,68 @@ def test_a_crashed_transaction_is_undone_before_the_next_write(tmp_path, monkeyp
     after = _snapshot(vault)
     after.pop("New.md")
     assert after == before
+
+
+# ── a rename refused for a moment (Windows: scanner, indexer, sync client) ──
+
+def _refuse(monkeypatch, times):
+    """Make `os.replace` raise PermissionError `times` times, then work. No real waiting."""
+    real, calls = safe_io.os.replace, []
+
+    def replace(src, dst):
+        calls.append(dst)
+        if len(calls) <= times:
+            raise PermissionError(5, "Access is denied")
+        return real(src, dst)
+    monkeypatch.setattr(safe_io.os, "replace", replace)
+    monkeypatch.setattr(safe_io.time, "sleep", lambda s: None)
+    return calls
+
+
+def test_a_rename_refused_for_a_moment_is_retried(tmp_path, monkeypatch):
+    monkeypatch.setattr(safe_io, "RETRY_REPLACE", True)
+    calls = _refuse(monkeypatch, 3)
+    safe_io.atomic_write(tmp_path / "a.md", "x\n")
+    assert (tmp_path / "a.md").read_text(encoding="utf-8") == "x\n" and len(calls) == 4
+    assert [p.name for p in tmp_path.iterdir()] == ["a.md"]          # no temporary file left
+
+
+def test_a_rename_refused_for_good_fails_and_leaves_nothing(tmp_path, monkeypatch):
+    monkeypatch.setattr(safe_io, "RETRY_REPLACE", True)
+    calls = _refuse(monkeypatch, 10 ** 6)
+    with pytest.raises(PermissionError):
+        safe_io.atomic_write(tmp_path / "a.md", "x\n")
+    assert len(calls) == safe_io.REPLACE_RETRIES + 1 and list(tmp_path.iterdir()) == []
+
+
+def test_without_the_retry_the_first_refusal_is_raised(tmp_path, monkeypatch):
+    monkeypatch.setattr(safe_io, "RETRY_REPLACE", False)
+    calls = _refuse(monkeypatch, 1)
+    with pytest.raises(PermissionError):
+        safe_io.atomic_write(tmp_path / "a.md", "x\n")
+    assert len(calls) == 1
+
+
+def test_crash_recovery_survives_refused_renames(tmp_path, monkeypatch):
+    """The flaky case made deterministic: every rename of the recovery is refused twice first."""
+    vault = _vault(tmp_path)
+    before = _snapshot(vault)
+    monkeypatch.setattr(safe_io.Transaction, "_simulate_crash", True)
+    txn = safe_io.Transaction(vault)
+    txn.write(vault / "Plain.md", "half\n")
+    txn.write(vault / "Question.md", "half\n")
+    with pytest.raises(OSError, match="simulated"):
+        txn.commit(_fail_after=1)
+    monkeypatch.setattr(safe_io, "RETRY_REPLACE", True)
+    real, seen = safe_io.os.replace, {}
+
+    def replace(src, dst):
+        seen[str(dst)] = seen.get(str(dst), 0) + 1
+        if seen[str(dst)] <= 2:
+            raise PermissionError(5, "Access is denied")
+        return real(src, dst)
+    monkeypatch.setattr(safe_io.os, "replace", replace)
+    monkeypatch.setattr(safe_io.time, "sleep", lambda s: None)
+    with safe_io.VaultLock(vault):
+        assert safe_io.recover(vault) == ["Plain.md", "Question.md"]
+    assert _snapshot(vault) == before

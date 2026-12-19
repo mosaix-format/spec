@@ -61,6 +61,31 @@ def _fsync_dir(directory: Path) -> None:
         os.close(fd)
 
 
+REPLACE_RETRIES = 8          # about 1.3 s in all
+RETRY_REPLACE = os.name == "nt"
+REPLACE_FIRST_WAIT = 0.005
+
+
+def _replace(tmp: str, path: Path) -> None:
+    """`os.replace`, retried on Windows when another process holds the target for a moment.
+
+    On Windows a rename over a file fails with PermissionError (access denied, or a sharing
+    violation) while an antivirus scanner, a search indexer or a sync client has the target
+    open. The hold lasts milliseconds. Without the retry a write, a rollback or a crash recovery
+    could fail at random (seen once in 30 runs of the recovery tests, 2026-12-19). POSIX renames
+    do not have this failure, so there the first error is raised as it is."""
+    wait = REPLACE_FIRST_WAIT
+    for attempt in range(REPLACE_RETRIES + 1):
+        try:
+            os.replace(tmp, path)
+            return
+        except PermissionError:
+            if not RETRY_REPLACE or attempt == REPLACE_RETRIES:
+                raise
+            time.sleep(wait)
+            wait *= 2
+
+
 def atomic_write(path: Path, data: str | bytes) -> None:
     """Write a file so that a reader sees the old content or the new one, never a half file:
     write a temporary file in the same folder, flush it to disk, then rename it over the target.
@@ -74,7 +99,7 @@ def atomic_write(path: Path, data: str | bytes) -> None:
             fh.write(data)
             fh.flush()
             os.fsync(fh.fileno())
-        os.replace(tmp, path)
+        _replace(tmp, path)
     except BaseException:
         with contextlib.suppress(OSError):
             os.unlink(tmp)
