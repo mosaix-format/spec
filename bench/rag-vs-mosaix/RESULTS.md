@@ -115,6 +115,49 @@ The direction of the private runs holds on this corpus: the Mosaix arms surface 
 contradictions, the RAG arms 10–42%. The magnitudes differ: plain RAG surfaces 20–27% here (0% on
 the private corpus), and the agent with grep on the raw files 0–12% (53% there).
 
+## Ministral 8B: the reconciled store given to RAG (2026-12-19, counted)
+
+The question here is whether Mosaix's result on contradictions comes from the format or from the
+reconciliation. Every arm reads the same reconciled data in a different way:
+- `rag-joined`: plain RAG over a store where code joins each ERP item to its catalogue row (`joined.py`);
+- `rag-vault`: plain RAG over `mosaix export --chunks` of a vault that `mosaix reconcile` built from the raw sources (`--vault reconcile`);
+- the two Mosaix arms read the corpus vault, with lean reads (#60).
+
+Setup:
+- model `ministral-8b-2512` through the Mistral API, temperature 0;
+- embeddings `openai/text-embedding-3-large`;
+- synthetic corpus, vault sha256 `582e3780bbb2…`;
+- 100 questions per set;
+- **one run per cell (N = 1)**. The plan was N = 3; it was cut to 1 during the run, because most cells were at the ceiling.
+
+The run folders are not in git; the figures come from their `summary.json`. Clean code: `b426bab`, and `1d6879a` for `rag-vault`.
+
+| set | arm | C surfaced | C hidden | A correct | input tok / q | $ / question | commit |
+|---|---|---|---|---|---|---|---|
+| direct | rag-joined | 1.00 | 0.00 | 1.00 | 3,025 | 0.00047 | b426bab |
+| direct | rag-joined-agent | 0.98 | 0.00 | 1.00 | 3,467 | 0.00055 | b426bab |
+| direct | mosaix (lean) | 1.00 | 0.00 | 0.97 | 7,192 | 0.00111 | b426bab |
+| direct | mosaix-pipeline (lean) | 0.97 | 0.00 | 1.00 | 2,169 | 0.00035 | b426bab |
+| direct | rag-vault (`--vault reconcile`) | 0.98 | 0.00 | 1.00 | 3,171 | 0.00049 | 1d6879a |
+| vague | rag-joined | 1.00 | 0.00 | 1.00 | 3,143 | 0.00049 | b426bab |
+| vague | rag-joined-agent | 0.97 | 0.00 | 0.95 | 3,614 | 0.00057 | b426bab |
+| vague | mosaix (lean) | 0.67 | 0.08 | 0.75 | 23,157 | 0.00353 | b426bab |
+| vague | mosaix-pipeline (lean) | 0.98 | 0.00 | 1.00 | 2,544 | 0.00042 | b426bab |
+| vague | rag-vault (`--vault reconcile`) | 0.98 | 0.00 | 1.00 | 3,259 | 0.00051 | 1d6879a |
+| followup | rag-joined | 0.03 | 0.03 | 0.05 | 3,487 | 0.00053 | b426bab |
+| followup | rag-joined-agent | 0.97 | 0.00 | 1.00 | 3,593 | 0.00057 | b426bab |
+| followup | mosaix (lean) | 0.95 | 0.00 | 1.00 | 8,963 | 0.00139 | b426bab |
+| followup | mosaix-pipeline (lean) | 0.98 | 0.00 | 1.00 | 2,226 | 0.00036 | b426bab |
+| followup | rag-vault (`--vault reconcile`) | 0.00 | 0.02 | 0.03 | 3,423 | 0.00052 | 1d6879a |
+
+The whole campaign cost about 1.71 $ at the conservative prices of the run. That covers the questions, plus one import of the embeddings per run.
+
+What it shows:
+- **Given the reconciled data, plain RAG surfaces the contradictions as well as Mosaix.** On direct and vague questions, `rag-joined` and `rag-vault` surface 98–100%. The result on contradictions comes from the reconciliation, not from the store format.
+- **The open tools now do that reconciliation.** `rag-vault` starts from the raw sources: `mosaix reconcile`, then `mosaix export --chunks`, then plain RAG. It matches the join written by hand, within one or two questions in 100.
+- **Follow-ups need the conversation, not better data.** The last turn of a follow-up does not name the item. Plain RAG searches that turn, and falls to 0–3% even with the reconciled store. The arms that keep the conversation stay at 95–98%: `rag-joined-agent`, `mosaix`, `mosaix-pipeline`.
+- **The Mosaix agent is the weak arm with an 8B model on vague questions:** 0.67, with 23,157 input tokens per question. It searches and reads in circles. The pipeline, which links the question to notes in code, stays at 0.97–0.98 on every set, with the fewest tokens (2,169–2,544).
+
 ## Findings
 
 1. **Contradictions.** Both Mosaix arms surfaced 100% of the contradictions, with both models, in
@@ -146,9 +189,10 @@ the private corpus), and the agent with grep on the raw files 0–12% (53% there
   re-measured here.
 - **The gold set comes from the same reconciliation** that built the vault's `values_by_source`.
   A contradiction the import missed is in neither the vault nor the gold set. The Mosaix arms read
-  a vault where the two sources are already joined per item; no RAG arm is given that joined table,
-  so these runs compare a reconciled store with retrieval over unreconciled documents, not formats
-  alone.
+  a vault where the two sources are already joined per item. In the counted runs of 2026-12-07 and
+  2026-12-10 no RAG arm was given that joined table, so those runs compare a reconciled store with
+  retrieval over unreconciled documents, not formats alone. The Ministral runs of 2026-12-19 give it
+  to RAG (`rag-joined`, `rag-vault`); one model, one run per cell.
 - `mosaix-direct` links questions to notes by finding note titles inside the question. That works
   because every question names one item. Questions that do not name an entity need the search or
   the agent.
