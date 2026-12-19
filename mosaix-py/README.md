@@ -124,15 +124,19 @@ Tools: `read_note`, `search`, `list_notes`, `query`, `triples`, `entities`, `nei
 | `parser.py` | `parse_note(path) → Note` |
 | `validator.py` | `validate_note(note)`, `validate_vault(path) → Report` (errors, warnings, info, target) |
 | `_audit.py` | the reference checker, generated from `audit_reference.py` by `scripts/sync_checker.py` (do not edit it here): same codes, dossiers, 1.x/2.0 handling. The MCP server's `check` uses it too |
-| `crud.py` | `create_note()`, `update_frontmatter()`, `delete_note()` (raises). Safe writes: vault lock, checked against the vault first (no duplicate `id`, no unresolved link: `VALIDATION_ERROR`), atomic, `if_version` (`CONFLICT`) |
+| `crud.py` | `create_note()`, `update_frontmatter()`, `write_batch()` (several notes, all or none), `stable_id()` (a ULID-shaped id derived from a key, the same on every run), `delete_note()` (raises). Safe writes: vault lock, checked against the vault first (no duplicate `id`, no unresolved link: `VALIDATION_ERROR`), atomic, `if_version` (`CONFLICT`) |
 | `safe_io.py` | Atomic writes, the vault lock (`.mosaix/write.lock`) and the journal that makes a multi-file change all or nothing. Shared with the MCP server |
 | `vault_writes.py` | The vault-level rules checked before a write (E020, E006, E008, E009, E011), `if_version`, vault root discovery. Shared with the MCP server |
 | `graph.py` | `VaultGraph`: orphans, broken_links, components |
 | `_yaml.py` | Minimal YAML parser (internal, extracted from audit_reference.py) |
 | `query/` | `Vault`: query model (`model.py`), filter semantics (`filter.py`), one-line syntax (`syntax.py`), SQLite/FTS5 index (`index.py`) |
 | `read.py` | What a model is sent: query records as text, leaving out what was not asked (`rows_text`), a note read directly as its body plus status, source and conflicts (`note_text`), the meta note without its bookkeeping (`meta_text`). Queries and extraction stay structured |
-| `cli.py` | `mosaix check`, `query`, `triples`, `entities`, `index`, `sql`, `search`, `export`, `questions` |
+| `cli.py` | `mosaix check`, `query`, `triples`, `entities`, `index`, `sql`, `search`, `export`, `questions`, `reconcile`, `resolve`, `diff-source`, `extract-tables` |
+| `export_chunks.py` | `mosaix export --chunks`: the vault as text chunks for a vector index, one JSON line per note (`id`, `rev`, `version`, `text`, `metadata` with `status` and `has_conflict`); both values of a conflict are in the text with their sources; `--changed-since` for incremental updates. Embeds nothing |
+| `extract_tables.py` | `mosaix extract-tables`: the Markdown tables of a document as CSV files with where each row was (`_document`, `_heading`, `_table`, `_line`), a column from a declared regular expression, and a digit check against another text of the same document. No model |
 | `export_okf.py` | `mosaix export --okf`: one-way, lossy export as an Open Knowledge Format v0.3 bundle |
+| `reconcile/` | Join tabular sources (CSV, JSON records, Markdown tables) by a mapping file: `load_mapping`, `plan` (pure, writes nothing: values by source, conflicts, decisions, join problems), `apply` (one note per record through the safe writes, ledger entries, checker), the precision rule (`values.differs`), the table readers, `resolve` (a person's decision: who, why, which source kept, written in the ledger; the earlier note kept as a superseded version; honoured by the next run until a source changes). A join the key does not decide is reported, never guessed. `diff` and `apply_diff` (what changed in the sources since the vault was written, value by value; applied with the earlier note kept as a superseded version; a record gone from the source is entered in the ledger, never deleted). CLI: `mosaix reconcile`, `mosaix resolve`, `mosaix diff-source` |
+| `query/suggest.py` | What to try when a query or a search finds nothing (`query_hints`, `search_hints`) |
 | `questions.py` | Open questions (ledger entries, `to-confirm` notes), grouped by entity or by sources; output only |
 
 ## License

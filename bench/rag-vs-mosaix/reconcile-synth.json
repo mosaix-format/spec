@@ -1,0 +1,86 @@
+{
+ "entity": {
+  "type": "item",
+  "folder": "notes/item",
+  "id": [
+   "code"
+  ],
+  "title": "{name}",
+  "file": "{code}",
+  "group": "family_name",
+  "tags": [
+   "item"
+  ],
+  "description": "{description}"
+ },
+ "sources": [
+  {
+   "name": "ERP API",
+   "primary": true,
+   "path": "raw/erp_api/item/*.json",
+   "ref": "ref",
+   "fields": {
+    "code": "fields.code",
+    "name": "name",
+    "family": "fields.family",
+    "family_name": "fields.family",
+    "size": "fields.size",
+    "packaging": "fields.packaging",
+    "description": "description"
+   },
+   "key": [
+    "family",
+    "size"
+   ],
+   "attributes": "attributes",
+   "normalise": {
+    "family_name": [
+     "lookup:family names"
+    ]
+   }
+  },
+  {
+   "name": "catalogue 2022",
+   "path": "raw/catalogue-2022.md",
+   "fields": {
+    "family": "_heading",
+    "size": "Size"
+   },
+   "key": [
+    "family",
+    "size"
+   ],
+   "columns": {
+    "I.D. (mm)": "Inner diameter (mm)",
+    "O.D. (mm)": "Outer diameter (mm)",
+    "W.P. (bar)": "Working pressure (bar)",
+    "W.P. (psi)": "Working pressure (psi)",
+    "B.P. (bar)": "Burst pressure (bar)",
+    "Bend radius (mm)": "Min bend radius (mm)",
+    "Weight (kg/m)": "Weight (kg/m)",
+    "Vacuum (bar)": "Vacuum (bar)"
+   },
+   "section_values": {
+    "Min temperature (°C)": "Temperature range:\\s*([-+]?\\d+(?:\\.\\d+)?)\\s*°C to",
+    "Max temperature (°C)": "Temperature range:\\s*[-+]?\\d+(?:\\.\\d+)?\\s*°C to\\s*([-+]?\\d+(?:\\.\\d+)?)\\s*°C"
+   }
+  }
+ ],
+ "lookups": {
+  "family names": {
+   "path": "raw/erp_api/family/*.json",
+   "from": "fields.code",
+   "to": "name"
+  }
+ },
+ "normalise": {
+  "family": [
+   "lookup:family names",
+   "lower"
+  ],
+  "size": [
+   "regex:^(-\\d+|[\\d /]+?)\\s*(?:in\\b|\\\"|\\(|$)"
+  ]
+ },
+ "precision": "least-precise"
+}

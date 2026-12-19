@@ -338,7 +338,7 @@ def answer(arm: str, driver: str, q: dict, *, rag=None, mosaix: MosaixTools | No
     question = q["question"]
     hist = q.get("history") or []
     if driver == "llm":
-        if arm in ("rag", "rag-joined"):
+        if arm in ("rag", "rag-joined", "rag-vault"):
             chunks, u0 = rag.search(question, k)
             text, usage, trace = run_llm_agent(client, question, [], None, 1, render_chunks(chunks), hist)
             usage.add(u0)
@@ -397,7 +397,7 @@ def answer(arm: str, driver: str, q: dict, *, rag=None, mosaix: MosaixTools | No
         usage.add(u)
         return {"id": q["id"], "arm": arm, "driver": driver, "context": context, "usage": usage.as_dict(),
                 "trace": trace}
-    if arm in ("rag", "rag-agent", "rag-joined", "rag-joined-agent"):
+    if arm in ("rag", "rag-agent", "rag-joined", "rag-joined-agent", "rag-vault"):
         chunks, u = rag.search(question, k)
         if arm in ("rag-agent", "rag-joined-agent"):
             # what a careful agent does: search the item name, read its ERP record, then search

@@ -1,0 +1,13 @@
+Article;Description;Category;Pack size (kg);Price (EUR/kg);Min order (packs);Lead time (days)
+FL-0010;Wheat flour type 0;Flour;25;0,82;2;3
+FL-0012;Wheat flour type 00;Flour;25;0,85;2;3
+FL-0020;Wholemeal flour;Flour;25;0,948;2;3
+FL-0031;Rye flour;Flour;10;1,20;1;5
+FL-0040;Durum semolina;Flour;25;0,91;2;3
+YE-0100;Fresh yeast;Yeast;0,5;3,40;4;2
+YE-0110;Dry yeast;Yeast;0,5;9,80;4;7
+SU-0200;Caster sugar;Sugar;10;1,10;1;4
+SU-0210;Brown sugar;Sugar;10;1,60;1;4
+BU-0300;Butter 82% fat;Dairy;5;7,90;2;2
+BU-0310;Cultured butter;Dairy;5;8,20;2;2
+SA-0400;Fine sea salt;Salt;25;0,35;1;6

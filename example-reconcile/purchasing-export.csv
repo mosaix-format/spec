@@ -1,0 +1,14 @@
+code,product,pack_kg,eur_per_kg,lead_days,organic
+fl0010,Wheat flour 0,25,0.82,3,no
+fl0012,Wheat flour 00,25,0.85,3,no
+fl0020,Wholemeal flour,25,0.95,3,yes
+fl0031,Rye flour,10,1.35,5,yes
+fl0040,Durum semolina,20,0.91,3,no
+ye0100,Fresh yeast,0.5,3.40,4,no
+ye0110,Dry yeast,0.5,9.8,7,no
+su0200,Caster sugar,10,1.10,4,no
+bu0300,Butter 82%,5,8.40,2,no
+bu0310,Cultured butter,5,8.60,2,no
+sa0400,Fine sea salt,25,0.35,6,no
+sa0400,Sea salt (old entry),25,0.33,6,no
+ol0500,Olive oil,5,6.90,8,yes
