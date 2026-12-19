@@ -244,6 +244,7 @@ def _questions(args) -> int:
 def _query_commands(args) -> int:
     from .query import QueryError, Vault, canonical, parse
     import sqlite3
+    hints: list[str] = []
     try:
         if args.command in ("index", "sql", "search"):
             vault = Vault(args.vault, index=True)
@@ -261,6 +262,10 @@ def _query_commands(args) -> int:
                 fields = [f.strip() for f in args.fields.split(",") if f.strip()]
                 rows = vault.search(args.text, parse(args.within) if args.within else None,
                                     limit=args.limit, fields=fields)
+                if not rows:
+                    from .query.suggest import search_hints
+                    for h in search_hints(vault, args.text):
+                        print(f"try: {h}", file=sys.stderr)
             if args.json:
                 print(_json.dumps(rows, ensure_ascii=False, indent=2, default=str))
             else:
@@ -304,6 +309,9 @@ def _query_commands(args) -> int:
                 return 0
             fields = [f.strip() for f in args.fields.split(",") if f.strip()]
             rows = vault.query(query, fields=fields, order_by=args.order_by, limit=args.limit)
+            if not rows:
+                from .query.suggest import query_hints
+                hints = query_hints(vault, query)
     except (QueryError, ValueError, FileNotFoundError, KeyError, sqlite3.Error, RuntimeError) as exc:
         print(f"mosaix {args.command}: {exc}", file=sys.stderr)
         return 2
@@ -313,6 +321,8 @@ def _query_commands(args) -> int:
         print(_table(rows))
         if args.command == "query":
             print(f"\n{len(rows)} note(s)")
+    for h in hints:   # on stderr: stdout stays the rows, for scripts
+        print(f"try: {h}", file=sys.stderr)
     return 0
 
 
