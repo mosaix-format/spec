@@ -75,7 +75,7 @@ TOOLS = [
         "name": "read_note",
         "description": (
             "Read a Mosaix note: frontmatter, body, path, version. view lite: body, source and "
-            "disagreeing values as text, no version: use full before write_note."
+            "disagreeing values as text, then a last line `version <hash>` for if_version."
         ),
         "inputSchema": {
             "type": "object",
@@ -628,6 +628,7 @@ def _call_tool(name: str, args: dict, state: _ServerState) -> dict:
                 text = capped["body"]
                 if capped.get("truncated"):
                     text += f"\n[{capped['total_chars']} characters; more with offset {capped['next_offset']}]"
+                text += f"\nversion {note['version']}"   # what write_note takes as if_version
             else:
                 result = surface.cap_text(name, index.read_note(args["path"]), "body", args)
         elif name == "write_note":

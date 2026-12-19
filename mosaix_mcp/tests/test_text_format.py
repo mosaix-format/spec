@@ -58,7 +58,29 @@ def test_read_note_lite_is_body_and_source_without_frontmatter():
     full = json.loads(_text("read_note", {"path": "Prezzo valvola 2026"}))
     lite = _text("read_note", {"path": "Prezzo valvola 2026", "view": "lite"})
     assert lite.startswith(full["body"].strip()[:40])
-    assert "version" not in lite and "---" not in lite and len(lite) < len(json.dumps(full))
+    assert "---" not in lite and len(lite) < len(json.dumps(full))
+
+
+def test_read_note_lite_ends_with_the_version_a_write_takes(tmp_path):
+    """A model can write after a lite read: the last line is the version `if_version` takes."""
+    import shutil
+    vault = tmp_path / "vault"
+    shutil.copytree(VAULT, vault)
+    state = server._ServerState(vault, writable=True)
+    call = lambda name, args: server._call_tool(name, args, state)["content"][0]["text"]
+    full = json.loads(call("read_note", {"path": "Prezzo valvola 2026"}))
+    lite = call("read_note", {"path": "Prezzo valvola 2026", "view": "lite"})
+    assert lite.splitlines()[-1] == f"version {full['version']}"
+    cut = call("read_note", {"path": "Prezzo valvola 2026", "view": "lite", "max_chars": 10})
+    assert cut.splitlines()[-1] == f"version {full['version']}"   # never lost to the cap
+    version = lite.splitlines()[-1].split(" ", 1)[1]
+    fm = dict(full["frontmatter"])
+    out = json.loads(call("write_note", {"path": full["path"], "frontmatter": fm, "body": full["body"] + "\nOne more line.\n",
+                                         "supersede": False, "if_version": version}))
+    assert out.get("version") and out["version"] != version
+    with pytest.raises(server._ToolError, match="CONFLICT"):
+        call("write_note", {"path": full["path"], "frontmatter": fm, "body": full["body"],
+                            "supersede": False, "if_version": version})
 
 
 def test_read_note_lite_is_capped():

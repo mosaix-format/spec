@@ -74,8 +74,8 @@ python -m mosaix_mcp /path/to/vault --verbose
 Returns `{frontmatter: {...}, body: "...", path: "..."}`.  
 Accepts relative paths from vault root or bare stem names (`§3 The note`).
 `view: "lite"` returns text instead: the body, `status` when not the vault's default,
-`source_ref` and, only when the sources disagree, each value with its source. It has no `version`:
-read with the default `view: "full"` before `write_note`.
+`source_ref` and, only when the sources disagree, each value with its source. Its last line is
+`version <hash>`: pass it to `write_note` as `if_version`.
 
 ### `history`
 
