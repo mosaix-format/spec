@@ -61,6 +61,20 @@ joined wrong. No model. Results and limits: [RECONCILE.md](RECONCILE.md).
 python measure_reconcile.py --corpus corpus-synth --seeds 5 --out runs/reconcile-measure
 ```
 
+## RAG that reads the vault (free)
+
+The vault is the knowledge layer; a vector index reads from it. `mosaix export --chunks` writes
+one text chunk per note, and the arm `rag-vault` is plain RAG over those chunks:
+
+```bash
+python run_qa.py --corpus corpus-synth --arm rag-vault --name vault-dry --dry-run
+python run_qa.py --corpus corpus-synth --arm rag-vault --vault reconcile --name vault-reconciled-dry --dry-run
+```
+
+The second line builds the vault from the raw sources with `mosaix reconcile` first. Dry run of
+2026-12-19: both conflicting values in the context for 100% of conflict questions (direct and
+vague), as `rag-joined`. Details in [ARMS.md](ARMS.md).
+
 ## The private corpus (owner only)
 
 ```bash

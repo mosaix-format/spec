@@ -11,6 +11,7 @@ elsewhere. The protocol and the rules are in [PROTOCOL.md](PROTOCOL.md); the res
 | `rag-agent` | the same chunks | one tool, `search_documents`, called as often as it wants | up to 9 |
 | `rag-joined` | the same store, with each ERP item record replaced by one document that joins it to its catalogue row (control) | as `rag` | 1 |
 | `rag-joined-agent` | the joined store | as `rag-agent` | up to 9 |
+| `rag-vault` | the chunks `mosaix export --chunks` writes from the vault, one per note | as `rag` | 1 |
 | `files-agent` | the raw documents as files, no index | generic tools `list_files`, `grep`, `read_file` | up to 9 |
 | `mosaix` | the Mosaix vault | the MCP server's read tools `search`, `query`, `read_note`, `neighbours` | up to 9 |
 | `mosaix-direct` | the Mosaix vault | the notes whose titles appear in the question, read in code | 1 |
@@ -121,6 +122,38 @@ joined records. The join runs on the raw sources only; on the synthetic corpus i
 items (183 belong to families the catalogue does not print, 10 to sizes it does not print) and
 its documents hold every value of the gold set (2,782 of 2,782). The join counts as this arm's
 import: free here (code), and its embedding is the arm's import cost.
+
+
+## `rag-vault`: RAG that reads the vault's export
+
+Mosaix is a knowledge layer: a vector index is one way to read it. This arm tests that hand-off.
+`vault_store.py` calls `mosaix.export_chunks.chunks` (the library behind `mosaix export --chunks`)
+and indexes its chunks with the same `RagIndex` as `rag`: same embedding, `k`, prompt, one model
+call. Nothing of Mosaix is used at question time.
+
+- One chunk per note. The meta note, the ledger, maps of content and superseded notes are left out.
+- The text is plain lines: the note's names, then one line per attribute. Where the sources
+  disagree the line gives each value with its source and says so; where they agree it says so.
+- `--vault` picks the vault: the corpus's own (default); a path; or `reconcile`, which first builds
+  the vault from the raw sources with `mosaix reconcile` and `reconcile-synth.json`, then exports
+  it. With `reconcile` the other ERP records and the catalogue chunks are added to the store, as
+  `rag-joined` keeps them, because that vault holds the item records only.
+
+Expectation, written before the run: the same exposure as `rag-joined`. Free dry run of
+2026-12-19 on the synthetic corpus (seed 20261210, TF-IDF, `k` 8, 100 questions per set), share
+of conflict questions with both values in the context:
+
+| store | direct | vague | follow-up | est. input tokens (direct) |
+|---|---|---|---|---|
+| `rag` | 0.00 | 0.05 | 0.10 | 1,947 |
+| `rag-joined` | 1.00 | 1.00 | 0.10 | 1,899 |
+| `rag-vault` (corpus vault) | 1.00 | 1.00 | 0.08 | 1,788 |
+| `rag-vault --vault reconcile` | 1.00 | 1.00 | 0.10 | 2,104 |
+
+The value of an agreement question is in the context for 1.00 of them on direct and vague
+questions in all four stores. On follow-ups no one-call store finds the item (the last turn does
+not name it); that is the retrieval, not the store. No model has answered from this arm yet: these
+are exposure numbers, not answer scores.
 
 ## `files-agent`: an agent on the raw files
 

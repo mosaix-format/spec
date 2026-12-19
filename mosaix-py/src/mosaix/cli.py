@@ -9,6 +9,7 @@
     mosaix sql <vault> "SELECT …" [--json]
     mosaix search <vault> TEXT [--in QUERY] [--limit N] [--json]
     mosaix export <vault> OUT --okf [--no-superseded]
+    mosaix export <vault> OUT.jsonl --chunks [--changed-since DATE|FILE] [--include-superseded] [--all-notes]
     mosaix questions <vault> [--group entity|sources] [--all] [--json]
     mosaix reconcile MAPPING (--dry-run | --out VAULT) [--base DIR] [--report FILE] [--date D] [--json]
     mosaix mcp [vault] [--writable] [--index] [--allow-sql] [--verbose]
@@ -95,10 +96,17 @@ def main() -> None:
 
     ex = sub.add_parser("export", help="Write a one-way, lossy copy of the vault in another format")
     ex.add_argument("vault", type=Path)
-    ex.add_argument("out", type=Path, help="a new or empty directory, outside the vault")
-    ex.add_argument("--okf", action="store_true", required=True,
-                    help="as an Open Knowledge Format v0.3 bundle (the only format for now)")
-    ex.add_argument("--no-superseded", action="store_true", help="leave out retired notes (R7)")
+    ex.add_argument("out", type=Path, help="--okf: a new or empty directory; --chunks: a .jsonl file. Outside the vault")
+    fmt = ex.add_mutually_exclusive_group(required=True)
+    fmt.add_argument("--okf", action="store_true", help="as an Open Knowledge Format v0.3 bundle")
+    fmt.add_argument("--chunks", action="store_true",
+                     help="as text chunks for a vector index: one JSON line per note (id, rev, version, text, metadata)")
+    ex.add_argument("--no-superseded", action="store_true", help="--okf: leave out retired notes (R7)")
+    ex.add_argument("--include-superseded", action="store_true", help="--chunks: also retired notes (R7)")
+    ex.add_argument("--all-notes", action="store_true", help="--chunks: also the meta note, the ledger and maps of content")
+    ex.add_argument("--changed-since", default=None, metavar="DATE|FILE",
+                    help="--chunks: only notes updated since a date, or new or changed since an earlier export file")
+    ex.add_argument("--max-chars", type=int, default=6000, help="--chunks: split a longer note on its sections")
 
     qs = sub.add_parser("questions", help="Open questions (ledger entries and to-confirm notes), optionally grouped")
     qs.add_argument("vault", type=Path)
@@ -207,6 +215,23 @@ def _table(rows: list[dict]) -> str:
 
 
 def _export(args) -> int:
+    if args.chunks:
+        from .export_chunks import export_chunks
+        try:
+            rep = export_chunks(args.vault, args.out, changed_since=args.changed_since,
+                                include_superseded=args.include_superseded, all_notes=args.all_notes,
+                                max_chars=args.max_chars)
+        except (ValueError, OSError) as exc:
+            print(f"mosaix export: {exc}", file=sys.stderr)
+            return 2
+        print(f"chunks: {rep['out']}")
+        print(f"  {rep['chunks']} chunk(s) of {rep['notes']} note(s), {rep['with_conflict']} with a conflict, "
+              f"{rep['characters']} characters" + (f"; {rep['total']} in the whole vault" if args.changed_since else ""))
+        if rep["removed"]:
+            print(f"  {len(rep['removed'])} id(s) no longer in the vault, to delete from the index: "
+                  + ", ".join(rep["removed"][:10]) + (" ..." if len(rep["removed"]) > 10 else ""))
+        print("One-way: the vault stays the source of truth. Nothing was embedded.")
+        return 0
     from .export_okf import export_okf
     try:
         rep = export_okf(args.vault, args.out, include_superseded=not args.no_superseded)

@@ -37,7 +37,7 @@ def git_state() -> tuple[str, bool]:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--corpus", type=Path, required=True)
-    ap.add_argument("--arm", choices=["rag", "rag-agent", "rag-joined", "rag-joined-agent", "mosaix", "mosaix-direct", "mosaix-preretrieval",
+    ap.add_argument("--arm", choices=["rag", "rag-agent", "rag-joined", "rag-joined-agent", "rag-vault", "mosaix", "mosaix-direct", "mosaix-preretrieval",
                                          "mosaix-pipeline", "files-agent"], required=True)
     ap.add_argument("--driver", choices=["heuristic", "llm"], default="heuristic")
     ap.add_argument("--model", default="")
@@ -49,6 +49,9 @@ def main() -> None:
                     help="question set: direct (names the item), vague, followup (make_variants.py)")
     ap.add_argument("--read", choices=["full", "lean"], default="full",
                     help="what the Mosaix arms read: full (JSON, whole frontmatter) or lean (text, lite read_note, #60)")
+    ap.add_argument("--vault", default=None,
+                    help="rag-vault only: the vault to export (default: the corpus's own), or `reconcile` to "
+                         "build it here from the raw sources with mosaix reconcile")
     ap.add_argument("--k", type=int, default=8)
     ap.add_argument("--max-turns", type=int, default=8)
     ap.add_argument("--limit", type=int, default=0, help="only the first N questions (smoke test)")
@@ -86,6 +89,9 @@ def main() -> None:
         if "joined" in a.arm:                       # the control: RAG given the reconciled table
             from joined import joined_chunks
             chunks, join_stats = joined_chunks(a.corpus)
+        elif a.arm == "rag-vault":                  # plain RAG over `mosaix export --chunks`
+            from vault_store import vault_chunks
+            chunks, join_stats = vault_chunks(a.corpus, a.vault)
         rag = RagIndex(a.corpus, a.embedding, chunks=chunks)
         import_usage = rag.import_usage
     elif a.arm == "files-agent":

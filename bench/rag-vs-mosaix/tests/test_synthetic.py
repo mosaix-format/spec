@@ -254,3 +254,18 @@ def test_planted_join_errors_are_reported_and_never_joined(small, tmp_path):
     assert e["records_joined_to_a_wrong_row"] == 0
     assert e["conflicts_recorded_that_clean_sources_do_not_have"] == 0
     assert e["of_which_on_untouched_records"] == 0 and e["checker"]["conformant"]
+
+
+# ── rag-vault: plain RAG over `mosaix export --chunks` ──────────────────────
+
+def test_rag_over_the_vault_export_exposes_what_the_joined_table_does(small, tmp_path):
+    out, _ = small
+    ensure_questions(out)
+    for name, extra in (("joined", ["--arm", "rag-joined"]), ("vault", ["--arm", "rag-vault"]),
+                        ("reconciled", ["--arm", "rag-vault", "--vault", "reconcile"])):
+        r = run("run_qa.py", "--corpus", out, *extra, "--name", name, "--dry-run", "--runs-dir", tmp_path)
+        assert r.returncode == 0, r.stderr
+    s = lambda n: json.loads((tmp_path / n / "summary.json").read_text(encoding="utf-8"))
+    for name in ("vault", "reconciled"):
+        assert s(name)["C_both_values_exposed"] == s("joined")["C_both_values_exposed"] == 1.0
+        assert s(name)["A_value_exposed"] == 1.0
