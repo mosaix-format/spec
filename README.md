@@ -6,7 +6,7 @@
 
 <p align="center">
   An open format for knowledge vaults: atomic, self-describing Markdown notes that machines retrieve one at a time,<br>
-  query like tables, and people read as composed documents. No server, no vector DB, no lock-in.
+  query like tables, and people read as composed documents. No server or vector DB required, no lock-in.
 </p>
 
 <p align="center">
@@ -61,7 +61,11 @@ Agents need knowledge they can read in small, trustworthy pieces. People need do
 
 - On a vault: the [MCP benchmark](https://mosaixformat.org/mcp-benchmark-v120.html) compares an MCP server over atomic Mosaix notes with one monolithic file of the same content (industrial catalogue, 35 to 558 notes, 7 models, N=1 per arm, so directional only). The atomic arm was cheaper for most models, with two documented exceptions.
 - The ~5.7× token reduction quoted elsewhere comes from a [code-generation study](https://mosaixformat.org/why-one-note-at-a-time.html) (one task per note vs the whole specification in one prompt). It is evidence for bounded context, not a measurement of knowledge retrieval.
-- Against a standard RAG pipeline on the same documents and questions ([article](https://mosaixformat.org/mosaix-vs-rag-benchmark.html), [code and results](bench/rag-vs-mosaix/RESULTS.md); one anonymised product catalogue with two sources, 100 frozen questions, N=3 runs per arm, GPT-6 Luna and Claude Haiku 5.5): where the sources disagree, plain RAG surfaced 0% of the contradictions and an agent with grep on the raw files 53%; agents on the Mosaix vault surfaced 100% in every run. Reading the matching note and answering in one call cost $0.00018 per question, half of plain RAG. In a concurrent-write test, a document store lost 44 of 120 updates; Mosaix with `if_version` lost none.
+- Against a standard RAG pipeline on the same documents and questions ([article](https://mosaixformat.org/mosaix-vs-rag-benchmark.html), [code and results](bench/rag-vs-mosaix/RESULTS.md)), where two sources give different values for the same item:
+  - on the private corpus (one anonymised product catalogue, 100 frozen questions, N=3 runs per arm, GPT-6 Luna and Claude Haiku 5.5), plain RAG surfaced 0% of the contradictions, an agent with grep on the raw files 53%, agents on the Mosaix vault 100% in every run;
+  - on the public synthetic corpus anyone can rebuild (same shape, GPT-6 Luna, Ministral 8B and DeepSeek V4 Flash, 1 to 5 runs per arm, not yet a counted run), plain RAG surfaced 18–27%, the grep agent 0–12%, the Mosaix agent 90–100%.
+
+  What this measures: reading a vault in which the two sources were already joined per item, against retrieval over the raw documents. The gold set comes from the same reconciliation that built the vault, no RAG arm was given the joined table, and the cost and accuracy of building the vault are not measured yet. Reading the matching note and answering in one call cost $0.00018 per question, half of plain RAG, when the question names the item. In a concurrent-write test, a document store lost 44 of 120 updates, 40 of them because it keeps one value per attribute; Mosaix with `if_version` lost none.
 
 ## How Mosaix compares
 
@@ -183,7 +187,7 @@ The query model is normative (§4.1 of the [specification](Mosaix-Format-v2.1.en
 | Machine-readable spec | [`spec.yaml`](spec.yaml): every core key, rule, conformance check, alias and the query model |
 | Python library + CLI | [`mosaix-py/`](mosaix-py/), on PyPI as [`mosaix-format`](https://pypi.org/project/mosaix-format/) |
 | Reference checker | [`audit_reference.py`](audit_reference.py): one file, standard library only, read-only, offline |
-| Conformance corpus | [`tests/conformance/`](tests/conformance/) (51 cases) and [`tests/query/`](tests/query/) (query semantics) |
+| Conformance corpus | [`tests/conformance/`](tests/conformance/) (52 cases) and [`tests/query/`](tests/query/) (query semantics) |
 | Reference MCP server | [`mosaix_mcp/`](mosaix_mcp/): stdlib only, JSON-RPC 2.0 over stdio |
 | Vault tools | [`mosaix_init.py`](mosaix_init.py) (scaffold), [`mosaix_migrate.py`](mosaix_migrate.py) (migrate an existing Markdown vault) |
 | Example vaults | [`example-vault/`](example-vault/) (the specification itself as a vault) and [`example-vault-bakery/`](example-vault-bakery/) |
@@ -253,7 +257,7 @@ A minimal MCP server (JSON-RPC 2.0 over stdio, stdlib-only Python). Six core too
 
 ## Status
 
-Specification 2.1.0 and `mosaix-format` 2.1.0, December 2026: the queryable vault (RFC 0002). 2.0.0 made `id` required and unique (RFC 0001). The format was extracted from three vaults in production use (code documentation, industrial market intelligence, education marketing). See the [changelog](CHANGELOG.md).
+Specification 2.1.0 (frozen until 2027-06-07) and `mosaix-format` 2.1.3, December 2026: the queryable vault (RFC 0002). 2.0.0 made `id` required and unique (RFC 0001). The format was extracted from three vaults in production use (code documentation, industrial market intelligence, education marketing). See the [changelog](CHANGELOG.md).
 
 **Stability:** 2.1 is frozen until 2027-06-07. Until then only 2.1.x patch releases ship (clarifications, errata, conformance cases); no new normative requirement. Tools, tests and docs keep moving. See [`GOVERNANCE.md`](GOVERNANCE.md) §6.
 

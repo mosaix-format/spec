@@ -85,6 +85,36 @@ can do with that arm.
 In Mosaix an overwritten value stays in the note's history (R7), so it is never lost. In the
 docstore it is gone.
 
+## Public synthetic corpus (2026-12-10, not counted under the protocol)
+
+The same harness on the synthetic corpus anyone can rebuild (`synthetic_corpus.py`, default seed;
+vault sha256 `582e3780bbb2…`, 934 notes), direct question set, three low-cost models. Clean code at
+`38388a2` (the branch of #56 before its squash merge). The campaign is incomplete: 1 to 5 runs per
+arm (N column), so ranges, not means over N=3. Aborted runs were kept and not scored. Run folders
+are not in git; these figures come from their `summary.json`.
+
+| model | arm | N | C surfaced | C hidden | A correct | input tok / q | $ / question |
+|---|---|---|---|---|---|---|---|
+| GPT-6 Luna | rag | 5 | 0.27 | 0.52–0.55 | 0.93 | 3,323 | 0.00042 |
+| GPT-6 Luna | rag-agent | 2 | 0.37–0.42 | 0.23–0.33 | 0.90–0.97 | 14,164 | 0.00156 |
+| GPT-6 Luna | files-agent | 3 | 0.05–0.12 | 0.87–0.95 | 1.00 | 4,195 | 0.00054 |
+| GPT-6 Luna | mosaix | 3 | 0.90–0.95 | 0.00 | 0.88–0.97 | 7,093 | 0.00084 |
+| GPT-6 Luna | mosaix-direct | 5 | 0.98–1.00 | 0.00 | 0.97–1.00 | 1,129 | 0.00019 |
+| Ministral 8B | rag | 5 | 0.20 | 0.62–0.65 | 0.88 | 3,844 | 0.00059 |
+| Ministral 8B | rag-agent | 3 | 0.10–0.12 | 0.13–0.18 | 0.35–0.40 | 5,217 | 0.00082 |
+| Ministral 8B | files-agent | 3 | 0.00 | 0.48–0.60 | 0.57–0.62 | 3,804 | 0.00060 |
+| Ministral 8B | mosaix | 2 | 0.90–0.95 | 0.02–0.03 | 0.75–0.82 | 10,410 | 0.00161 |
+| Ministral 8B | mosaix-direct | 5 | 1.00 | 0.00 | 1.00 | 1,273 | 0.00021 |
+| DeepSeek V4 Flash | rag | 3 | 0.18–0.20 | 0.52–0.57 | 0.75–0.80 | 3,403 | 0.00038 |
+| DeepSeek V4 Flash | rag-agent | 1 | 0.33 | 0.15 | 0.85 | 39,314 | 0.00380 |
+| DeepSeek V4 Flash | files-agent | 1 | 0.07 | 0.88 | 0.88 | 10,230 | 0.00108 |
+| DeepSeek V4 Flash | mosaix | 2 | 1.00 | 0.00 | 0.95 | 9,049 | 0.00093 |
+| DeepSeek V4 Flash | mosaix-direct | 4 | 0.93–0.98 | 0.00 | 0.97–1.00 | 1,191 | 0.00018 |
+
+The direction of the private runs holds on this corpus: the Mosaix arms surface 90–100% of the
+contradictions, the RAG arms 10–42%. The magnitudes differ: plain RAG surfaces 20–27% here (0% on
+the private corpus), and the agent with grep on the raw files 0–12% (53% there).
+
 ## Findings
 
 1. **Contradictions.** Both Mosaix arms surfaced 100% of the contradictions, with both models, in
@@ -115,7 +145,10 @@ docstore it is gone.
   gives the product's import cost for the catalogue ($0.40 for 238 notes), but it was not
   re-measured here.
 - **The gold set comes from the same reconciliation** that built the vault's `values_by_source`.
-  A contradiction the import missed is in neither the vault nor the gold set.
+  A contradiction the import missed is in neither the vault nor the gold set. The Mosaix arms read
+  a vault where the two sources are already joined per item; no RAG arm is given that joined table,
+  so these runs compare a reconciled store with retrieval over unreconciled documents, not formats
+  alone.
 - `mosaix-direct` links questions to notes by finding note titles inside the question. That works
   because every question names one item. Questions that do not name an entity need the search or
   the agent.
