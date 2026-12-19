@@ -10,7 +10,7 @@
     mosaix search <vault> TEXT [--in QUERY] [--limit N] [--json]
     mosaix export <vault> OUT --okf [--no-superseded]
     mosaix questions <vault> [--group entity|sources] [--all] [--json]
-    mosaix reconcile MAPPING --dry-run [--base DIR] [--report FILE] [--json]
+    mosaix reconcile MAPPING (--dry-run | --out VAULT) [--base DIR] [--report FILE] [--date D] [--json]
     mosaix mcp [vault] [--writable] [--index] [--allow-sql] [--verbose]
 """
 from __future__ import annotations

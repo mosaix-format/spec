@@ -35,3 +35,33 @@ What was planted, and what the plan says:
 
 `--report report.json` writes the full report: counts, every conflict, the decisions and the
 problems.
+
+## Writing the vault
+
+```bash
+mosaix reconcile example-reconcile/reconcile.json --out my-vault
+```
+
+```
+vault my-vault: 12 note(s) created, 0 updated, 0 unchanged
+ledger _meta/Open questions.md: 6 entries opened, 0 still open, 0 closed, 0 already decided
+checker: CONFORMANT (0 error(s), 0 warning(s))
+```
+
+- One note per article in `notes/product/`. The rye flour note is `status: to-confirm`, keeps
+  `values_by_source: {Price (EUR/kg): {supplier price list: "1,20", purchasing export: "1.35"}}`
+  and prints both prices in its body.
+- The ledger gets 6 entries: the 4 decisions and the 2 join problems. Nothing was guessed: the
+  sea salt note has the supplier's values only.
+- An empty folder also gets the meta note, `Home` and a map of the records, so the vault passes
+  the checker. An existing vault keeps its own.
+- Run it again and nothing is written. Note ids come from the article code, so they never change.
+- Change a price in a source and run it again: one note is updated, and a ledger entry the
+  sources no longer support is closed with the date. Entries a person wrote stay as they are.
+
+Then query it:
+
+```bash
+mosaix query my-vault "type:product status:to-confirm" --fields category,values_by_source
+mosaix questions my-vault --group sources
+```

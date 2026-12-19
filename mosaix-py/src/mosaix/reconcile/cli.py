@@ -14,6 +14,10 @@ def add_parser(sub) -> None:
     rc.add_argument("--base", type=Path, default=None,
                     help="folder the source paths are relative to (default: the mapping file's folder)")
     rc.add_argument("--dry-run", action="store_true", help="plan only: read the sources, write nothing")
+    rc.add_argument("--out", type=Path, default=None, metavar="VAULT",
+                    help="the vault to write: one note per record, the ledger entries, the report")
+    rc.add_argument("--date", default=None, metavar="YYYY-MM-DD",
+                    help="the date written in `updated` of the notes that change (default: today)")
     rc.add_argument("--report", type=Path, default=None, metavar="FILE",
                     help="also write the full report as JSON (counts, conflicts, decisions, problems)")
     rc.add_argument("--json", action="store_true", help="print the report as JSON instead of the summary")
@@ -25,6 +29,35 @@ def write_json(path: Path, data) -> None:
         fh.write(json.dumps(data, ensure_ascii=False, indent=1) + "\n")
 
 
+def _apply(args: argparse.Namespace, p, plan_seconds: float) -> int:
+    from ..safe_io import ConflictError
+    from .write import apply
+    try:
+        report = apply(p, args.out, today=args.date)
+    except (ConflictError, ValueError, OSError) as exc:
+        print(f"mosaix reconcile: {exc}", file=sys.stderr)
+        return 2
+    report["seconds"]["plan"] = plan_seconds
+    report["dry_run"] = False
+    write_json(args.report or args.out / ".mosaix" / "reconcile-report.json", report)
+    n, chk = report["notes"], report.get("checker", {})
+    if args.json:
+        print(json.dumps(report, ensure_ascii=False, indent=1))
+    else:
+        print(p.summary())
+        print(f"vault {args.out}: {n['created']} note(s) created, {n['updated']} updated, "
+              f"{n['unchanged']} unchanged" + (f", {n['name_taken']} not written (name taken)" if n["name_taken"] else ""))
+        led = n["ledger"]
+        print(f"ledger {n['ledger_path']}: {led['opened']} entries opened, {led['kept']} still open, "
+              f"{led['closed']} closed, {led['decided']} already decided")
+        print(f"checker: {'CONFORMANT' if chk.get('conformant') else 'NOT CONFORMANT'} "
+              f"({chk.get('errors', 0)} error(s), {chk.get('warnings', 0)} warning(s))")
+        for e in chk.get("first_errors", []):
+            print(f"  E {e}")
+        print(f"report: {args.report or args.out / '.mosaix' / 'reconcile-report.json'}")
+    return 0 if chk.get("conformant", True) else 1
+
+
 def run(args: argparse.Namespace) -> int:
     from . import MappingError, load_mapping, plan
     try:
@@ -34,10 +67,11 @@ def run(args: argparse.Namespace) -> int:
     except (MappingError, OSError, ValueError) as exc:
         print(f"mosaix reconcile: {exc}", file=sys.stderr)
         return 2
-    if not args.dry_run:
-        print("mosaix reconcile: pass --dry-run (the plan); writing a vault is not in this version",
-              file=sys.stderr)
+    if not args.dry_run and args.out is None:
+        print("mosaix reconcile: pass --dry-run (plan only) or --out VAULT (write the notes)", file=sys.stderr)
         return 2
+    if not args.dry_run:
+        return _apply(args, p, seconds)
     report = {**p.report(), "seconds": {"plan": seconds}, "dry_run": True}
     if args.report:
         write_json(args.report, report)
