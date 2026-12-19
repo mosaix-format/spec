@@ -18,7 +18,7 @@ CASES = json.loads((CORPUS / "cases.json").read_text(encoding="utf-8"))
 @pytest.fixture()
 def vault_dir(tmp_path):
     dst = tmp_path / "v"
-    shutil.copytree(CORPUS / "vault", dst)
+    shutil.copytree(CORPUS / "vault", dst, ignore=shutil.ignore_patterns(".mosaix"))   # never a stale cache
     return dst
 
 
